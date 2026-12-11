@@ -23,22 +23,22 @@
 }
 
 .toast-info {
-  background-color: #3498db;
+  background-color: #1E1E1E;
   color: white;
 }
 
 .toast-success {
-  background-color: #27ae60;
+  background-color: #065F46;
   color: white;
 }
 
 .toast-warning {
-  background-color: #f39c12;
+  background-color: #92400E;
   color: white;
 }
 
 .toast-error {
-  background-color: #e74c3c;
+  background-color: #BD0830;
   color: white;
 }
 

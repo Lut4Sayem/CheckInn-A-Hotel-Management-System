@@ -7,8 +7,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
+import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
-import './AdminSettingsPage.css';
 
 const AdminSettingsPage = () => {
   const { user } = useAuth();
@@ -156,198 +156,88 @@ const AdminSettingsPage = () => {
   };
 
   if (user?.role !== 'admin') {
-    return <div className="admin-only">Admin access required</div>;
+    return <PageShell title="Settings"><div className="ci-error">Admin access required</div></PageShell>;
   }
 
-  if (loading) {
-    return <Loader />;
-  }
+
+  const Card = ({ icon, title, children }) => (
+    <section className="ci-card shadow-md overflow-hidden">
+      <header className="bg-charcoal text-on-charcoal px-6 py-4 flex items-center gap-2">
+        <span className="material-symbols-outlined text-crimson">{icon}</span>
+        <h2 className="font-headline text-title-sm uppercase">{title}</h2>
+      </header>
+      <div className="p-6 space-y-4">{children}</div>
+    </section>
+  );
+  const Help = ({ children }) => <span className="text-body-sm text-on-surface-muted">{children}</span>;
 
   return (
-    <div className="admin-settings-page">
-      <div className="page-header">
-        <h1>System Settings</h1>
-        <p>Configure basic system settings and defaults</p>
-      </div>
+    <PageShell title="System Settings" image="/images/pool-evening.jpg">
+      <p className="text-body-md text-on-surface-muted -mb-6">Configure basic system settings and defaults.</p>
+      {error && <div className="ci-error">{error}</div>}
 
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="settings-form-container">
-        <form onSubmit={handleSubmit} className="settings-form">
-          <div className="form-section">
-            <h3>Financial Settings</h3>
-            <div className="form-group">
-              <label htmlFor="defaultTaxRate">
-                Default Tax Rate (%)
-                <span className="help-text">Enter a value between 0 and 100</span>
-              </label>
-              <input
-                type="number"
-                id="defaultTaxRate"
-                name="defaultTaxRate"
-                value={settings.defaultTaxRate}
-                onChange={handleInputChange}
-                min="0"
-                max="100"
-                step="0.01"
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="currencySymbol">
-                Currency Symbol
-                <span className="help-text">Symbol used for currency display (e.g., ৳, BDT)</span>
-              </label>
-              <input
-                type="text"
-                id="currencySymbol"
-                name="currencySymbol"
-                value={settings.currencySymbol}
-                onChange={handleInputChange}
-                maxLength="5"
-                required
-              />
-            </div>
+      {loading ? (
+        <Loader />
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card icon="account_balance" title="Financial Settings">
+              <FormField label="Default Tax Rate (%)">
+                <input type="number" id="defaultTaxRate" name="defaultTaxRate" value={settings.defaultTaxRate} onChange={handleInputChange} min="0" max="100" step="0.01" required className="ci-input" />
+                <Help>Enter a value between 0 and 100</Help>
+              </FormField>
+              <FormField label="Currency Symbol">
+                <input type="text" id="currencySymbol" name="currencySymbol" value={settings.currencySymbol} onChange={handleInputChange} maxLength="5" required className="ci-input" />
+                <Help>Symbol used for currency display (e.g., ৳, BDT)</Help>
+              </FormField>
+            </Card>
+            <Card icon="schedule" title="Check-in / Check-out Times">
+              <FormField label="Default Check-in Time">
+                <input type="time" id="defaultCheckInTime" name="defaultCheckInTime" value={settings.defaultCheckInTime} onChange={handleInputChange} required className="ci-input" />
+                <Help>24-hour format (HH:mm)</Help>
+              </FormField>
+              <FormField label="Default Check-out Time">
+                <input type="time" id="defaultCheckOutTime" name="defaultCheckOutTime" value={settings.defaultCheckOutTime} onChange={handleInputChange} required className="ci-input" />
+                <Help>24-hour format (HH:mm)</Help>
+              </FormField>
+            </Card>
           </div>
-
-          <div className="form-section">
-            <h3>Check-in/Check-out Times</h3>
-            <div className="form-group">
-              <label htmlFor="defaultCheckInTime">
-                Default Check-in Time
-                <span className="help-text">Format: HH:mm (24-hour format)</span>
-              </label>
-              <input
-                type="time"
-                id="defaultCheckInTime"
-                name="defaultCheckInTime"
-                value={settings.defaultCheckInTime}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="defaultCheckOutTime">
-                Default Check-out Time
-                <span className="help-text">Format: HH:mm (24-hour format)</span>
-              </label>
-              <input
-                type="time"
-                id="defaultCheckOutTime"
-                name="defaultCheckOutTime"
-                value={settings.defaultCheckOutTime}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="form-actions">
-            <button type="submit" className="btn-save" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Settings'}
-            </button>
-            <button
-              type="button"
-              className="btn-reset"
-              onClick={fetchSettings}
-              disabled={saving}
-            >
-              Reset to Saved
-            </button>
+          <div className="flex gap-3">
+            <button type="submit" className="ci-btn" disabled={saving}>{saving ? 'Saving...' : 'Save Settings'}</button>
+            <button type="button" className="ci-btn-ghost" onClick={fetchSettings} disabled={saving}>Reset to Saved</button>
           </div>
         </form>
-      </div>
+      )}
 
-      {/* Email Notifications Section */}
-      <div className="settings-form-container" style={{ marginTop: '30px' }}>
-        <div className="form-section">
-          <h3>Email Notifications</h3>
-          
-          {/* Check-in Reminders */}
-          <div style={{ marginBottom: '30px', padding: '20px', background: '#f9f9f9', borderRadius: '8px' }}>
-            <h4 style={{ marginTop: 0 }}>Check-in Reminders</h4>
-            <p style={{ color: '#666', marginBottom: '15px' }}>
-              Send check-in reminder emails to all guests with bookings scheduled for tomorrow.
-            </p>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={handleSendReminders}
-              disabled={sendingReminders}
-              style={{ minWidth: '200px' }}
-            >
+      <Card icon="mail" title="Email Notifications">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-surface-subtle border border-outline rounded p-5 space-y-3">
+            <h3 className="font-headline text-title-sm">Check-in Reminders</h3>
+            <p className="text-body-sm text-on-surface-muted">Send check-in reminder emails to all guests with bookings scheduled for tomorrow.</p>
+            <button type="button" className="ci-btn-sm" onClick={handleSendReminders} disabled={sendingReminders}>
               {sendingReminders ? 'Sending...' : 'Send Check-in Reminders'}
             </button>
           </div>
-
-          {/* Promotion Emails */}
-          <div style={{ padding: '20px', background: '#f9f9f9', borderRadius: '8px' }}>
-            <h4 style={{ marginTop: 0 }}>Promotion Emails</h4>
-            <p style={{ color: '#666', marginBottom: '20px' }}>
-              Send promotional emails to customers. You can choose to send to all customers or only those with past bookings.
-            </p>
-            <form onSubmit={handleSendPromotion}>
-              <div className="form-group">
-                <label htmlFor="promotionTitle">
-                  Promotion Title *
-                </label>
-                <input
-                  type="text"
-                  id="promotionTitle"
-                  name="title"
-                  value={promotionData.title}
-                  onChange={handlePromotionInputChange}
-                  placeholder="e.g., Special Summer Offer"
-                  required
-                  style={{ width: '100%', padding: '10px', marginTop: '5px' }}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="promotionMessage">
-                  Promotion Message *
-                </label>
-                <textarea
-                  id="promotionMessage"
-                  name="message"
-                  value={promotionData.message}
-                  onChange={handlePromotionInputChange}
-                  placeholder="Enter your promotion message here..."
-                  required
-                  rows="5"
-                  style={{ width: '100%', padding: '10px', marginTop: '5px', fontFamily: 'inherit' }}
-                />
-              </div>
-
-              <div className="form-group">
-                <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    name="filterByPastBookings"
-                    checked={promotionData.filterByPastBookings}
-                    onChange={handlePromotionInputChange}
-                    style={{ marginRight: '10px', cursor: 'pointer' }}
-                  />
-                  <span>Only send to customers with past bookings</span>
-                </label>
-              </div>
-
-              <div className="form-actions">
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={sendingPromotion}
-                >
-                  {sendingPromotion ? 'Sending...' : 'Send Promotion Emails'}
-                </button>
-              </div>
-            </form>
-          </div>
+          <form onSubmit={handleSendPromotion} className="bg-surface-subtle border border-outline rounded p-5 space-y-4">
+            <h3 className="font-headline text-title-sm">Promotion Emails</h3>
+            <p className="text-body-sm text-on-surface-muted">Send promotional emails to all customers or only those with past bookings.</p>
+            <FormField label="Promotion Title *">
+              <input type="text" id="promotionTitle" name="title" value={promotionData.title} onChange={handlePromotionInputChange} placeholder="e.g., Special Summer Offer" required className="ci-input" />
+            </FormField>
+            <FormField label="Promotion Message *">
+              <textarea id="promotionMessage" name="message" value={promotionData.message} onChange={handlePromotionInputChange} placeholder="Enter your promotion message here..." required rows="4" className="ci-input" />
+            </FormField>
+            <label className="inline-flex items-center gap-2 text-body-md cursor-pointer">
+              <input type="checkbox" name="filterByPastBookings" checked={promotionData.filterByPastBookings} onChange={handlePromotionInputChange} className="rounded border-outline-strong text-primary focus:ring-primary" />
+              Only send to customers with past bookings
+            </label>
+            <div>
+              <button type="submit" className="ci-btn-sm" disabled={sendingPromotion}>{sendingPromotion ? 'Sending...' : 'Send Promotion Emails'}</button>
+            </div>
+          </form>
         </div>
-      </div>
-    </div>
+      </Card>
+    </PageShell>
   );
 };
 

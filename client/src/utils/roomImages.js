@@ -42,3 +42,19 @@ export const getRoomDescription = (type) => {
   return descriptions[type?.toLowerCase()] || descriptions.single;
 };
 
+
+/**
+ * Pick a local photo for a hotel service by matching words in its name
+ * @param {string} name - Service name
+ * @returns {string} Image URL
+ */
+export const getServiceImage = (name = '') => {
+  const n = name.toLowerCase();
+  if (n.includes('laundry')) return '/images/express-laundry.jpg';
+  if (n.includes('spa') || n.includes('massage') || n.includes('salon') || n.includes('hair')) return '/images/spa-lounge.jpg';
+  if (n.includes('airport') || n.includes('transfer') || n.includes('transport')) return '/images/airport-transfer.jpg';
+  if (n.includes('meal') || n.includes('breakfast') || n.includes('dinner') || n.includes('lunch')) return '/images/dining-platter.jpg';
+  if (n.includes('room service')) return '/images/signature-dining.jpg';
+  if (n.includes('theater') || n.includes('event')) return '/images/event-gala.jpg';
+  return '/images/lobby-concierge.jpg';
+};

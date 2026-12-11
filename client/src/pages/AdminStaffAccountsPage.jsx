@@ -7,8 +7,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
+import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
-import './AdminStaffAccountsPage.css';
 
 const AdminStaffAccountsPage = () => {
   const { user } = useAuth();
@@ -102,149 +102,99 @@ const AdminStaffAccountsPage = () => {
   };
 
   if (user?.role !== 'admin') {
-    return <div className="admin-only">Admin access required</div>;
+    return <PageShell title="Staff Accounts"><div className="ci-error">Admin access required</div></PageShell>;
   }
 
-  if (loading && staff.length === 0) {
-    return <Loader />;
-  }
+
+  const resetForm = () => {
+    setShowForm(false);
+    setFormData({ name: '', email: '', password: '' });
+    setError('');
+  };
 
   return (
-    <div className="admin-staff-page">
-      <div className="page-header">
-        <h1>Staff Accounts Management</h1>
-        <button className="btn-primary" onClick={() => setShowForm(!showForm)}>
-          {showForm ? 'Cancel' : '+ Create New Staff'}
+    <PageShell title="Staff Accounts" image="/images/lobby-concierge.jpg">
+      <section className="ci-card shadow-md p-5 flex flex-wrap items-end gap-4">
+        <FormField label="Status" className="w-48">
+          <select value={filters.isActive} onChange={(e) => setFilters({ ...filters, isActive: e.target.value })} className="ci-input">
+            <option value="">All</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </FormField>
+        <button className="ci-btn-ghost py-3" onClick={() => setFilters({ isActive: '' })}>Clear Filters</button>
+        <button className="ci-btn-sm ml-auto py-3" onClick={() => (showForm ? resetForm() : setShowForm(true))}>
+          <span className="material-symbols-outlined">{showForm ? 'close' : 'person_add'}</span>
+          {showForm ? 'Cancel' : 'Create New Staff'}
         </button>
-      </div>
+      </section>
 
-      {showForm && (
-        <div className="create-staff-form-container">
-          <h3>Create New Staff Account</h3>
-          <form onSubmit={handleCreateStaff} className="create-staff-form">
-            <div className="form-group">
-              <label htmlFor="name">Name</label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleInputChange}
-                required
-              />
+      {error && !showForm && <div className="ci-error">{error}</div>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className={showForm ? 'lg:col-span-8' : 'lg:col-span-12'}>
+          {loading && staff.length === 0 ? (
+            <Loader />
+          ) : (
+            <div className="ci-card shadow-md overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr>{['Name', 'Email', 'Status', 'Created', 'Actions'].map((h) => <th key={h} className="ci-th">{h}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {staff.length === 0 ? (
+                    <tr><td colSpan="5" className="ci-td text-center text-on-surface-muted py-10">No staff accounts found</td></tr>
+                  ) : (
+                    staff.map((staffMember) => (
+                      <tr key={staffMember._id || staffMember.id} className="hover:bg-surface-subtle">
+                        <td className="ci-td">
+                          <div className="flex items-center gap-3">
+                            <span className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-title-sm shrink-0">
+                              {(staffMember.name || '?').charAt(0).toUpperCase()}
+                            </span>
+                            <span className="font-medium">{staffMember.name}</span>
+                          </div>
+                        </td>
+                        <td className="ci-td text-on-surface-muted">{staffMember.email}</td>
+                        <td className="ci-td"><StatusChip status={staffMember.isActive ? 'active' : 'inactive'} /></td>
+                        <td className="ci-td text-body-sm whitespace-nowrap">{formatDate(staffMember.createdAt)}</td>
+                        <td className="ci-td">
+                          <button className={staffMember.isActive ? 'ci-btn-ghost' : 'ci-btn-sm'} onClick={() => handleStatusChange(staffMember._id || staffMember.id, staffMember.isActive)}>
+                            {staffMember.isActive ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-            <div className="form-group">
-              <label htmlFor="email">Email</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="password">Temporary Password</label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                value={formData.password}
-                onChange={handleInputChange}
-                required
-                minLength="6"
-                placeholder="Minimum 6 characters"
-              />
-            </div>
-            {error && <div className="error-message">{error}</div>}
-            <div className="form-actions">
-              <button type="submit" className="btn-save">Create Staff</button>
-              <button
-                type="button"
-                className="btn-cancel"
-                onClick={() => {
-                  setShowForm(false);
-                  setFormData({ name: '', email: '', password: '' });
-                  setError('');
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+          )}
         </div>
-      )}
 
-      <div className="filters-section">
-        <h3>Filters</h3>
-        <div className="filters-grid">
-          <div className="form-group">
-            <label>Status</label>
-            <select
-              value={filters.isActive}
-              onChange={(e) => setFilters({ ...filters, isActive: e.target.value })}
-            >
-              <option value="">All</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </div>
-          <button
-            className="btn-clear"
-            onClick={() => setFilters({ isActive: '' })}
-          >
-            Clear Filters
-          </button>
-        </div>
+        {showForm && (
+          <aside className="lg:col-span-4 ci-card shadow-lg p-6">
+            <h2 className="font-headline text-headline-md mb-5">Create New Staff Account</h2>
+            <form onSubmit={handleCreateStaff} className="space-y-4">
+              <FormField label="Name">
+                <input type="text" id="name" name="name" value={formData.name} onChange={handleInputChange} required className="ci-input" />
+              </FormField>
+              <FormField label="Email">
+                <input type="email" id="email" name="email" value={formData.email} onChange={handleInputChange} required className="ci-input" />
+              </FormField>
+              <FormField label="Temporary Password">
+                <input type="password" id="password" name="password" value={formData.password} onChange={handleInputChange} required minLength="6" placeholder="Minimum 6 characters" className="ci-input" />
+              </FormField>
+              {error && <div className="ci-error">{error}</div>}
+              <div className="flex gap-3 pt-2">
+                <button type="submit" className="ci-btn flex-1">Create Staff</button>
+                <button type="button" className="ci-btn-ghost" onClick={resetForm}>Cancel</button>
+              </div>
+            </form>
+          </aside>
+        )}
       </div>
-
-      {error && !showForm && <div className="error-message">{error}</div>}
-
-      <div className="staff-table-container">
-        <table className="staff-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Status</th>
-              <th>Created</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {staff.length === 0 ? (
-              <tr>
-                <td colSpan="5" className="empty-state">
-                  No staff accounts found
-                </td>
-              </tr>
-            ) : (
-              staff.map((staffMember) => (
-                <tr key={staffMember._id || staffMember.id}>
-                  <td>{staffMember.name}</td>
-                  <td>{staffMember.email}</td>
-                  <td>
-                    <span className={`status-badge ${staffMember.isActive ? 'active' : 'inactive'}`}>
-                      {staffMember.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td>{formatDate(staffMember.createdAt)}</td>
-                  <td>
-                    <button
-                      className={`btn-status ${staffMember.isActive ? 'btn-deactivate' : 'btn-activate'}`}
-                      onClick={() => handleStatusChange(staffMember._id || staffMember.id, staffMember.isActive)}
-                    >
-                      {staffMember.isActive ? 'Deactivate' : 'Activate'}
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    </PageShell>
   );
 };
 

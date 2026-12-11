@@ -4,13 +4,11 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
+import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
-import '../styles/Theme.css';
-import './AdminUsersPage.css';
 
 const AdminUsersPage = () => {
   const { user } = useAuth();
@@ -78,131 +76,82 @@ const AdminUsersPage = () => {
   };
 
   if (user?.role !== 'admin') {
-    return <div className="admin-only">Admin access required</div>;
+    return <PageShell title="Users"><div className="ci-error">Admin access required</div></PageShell>;
   }
 
-  if (loading && users.length === 0) {
-    return <Loader />;
-  }
 
   return (
-    <div className="app-page">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">user management</h1>
-          <p className="page-subtitle">manage users, roles, and account status.</p>
-        </div>
-        <div className="page-actions">
-          <Link className="btn-secondary" to="/admin/dashboard">
-            back to dashboard
-          </Link>
-        </div>
-      </header>
-
-      <section className="page-content">
-        <div className="card">
-          <div className="card-header">Filters</div>
-          <div className="card-body">
-        <div className="filters-grid">
-          <div className="form-group">
-            <label>Role</label>
-            <select
-              value={filters.role}
-              onChange={(e) => setFilters({ ...filters, role: e.target.value })}
-            >
-              <option value="">All Roles</option>
-              <option value="admin">Admin</option>
-              <option value="staff">Staff</option>
-              <option value="customer">Customer</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Status</label>
-            <select
-              value={filters.isActive}
-              onChange={(e) => setFilters({ ...filters, isActive: e.target.value })}
-            >
-              <option value="">All</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </div>
-          <button
-            className="btn-secondary"
-            onClick={() => setFilters({ role: '', isActive: '' })}
-          >
-            Clear Filters
-          </button>
-        </div>
-          </div>
-        </div>
-
-        {error && <div className="error-message">{error}</div>}
-
-        <div className="card">
-          <div className="card-body">
-            <div className="table-container">
-              <table className="table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Created</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 ? (
-              <tr>
-                <td colSpan="6" className="empty-state">
-                  No users found
-                </td>
-              </tr>
-            ) : (
-              users.map((userItem) => (
-                <tr key={userItem._id || userItem.id}>
-                  <td>{userItem.name}</td>
-                  <td>{userItem.email}</td>
-                  <td>
-                    <select
-                      value={userItem.role}
-                      onChange={(e) => handleRoleChange(userItem._id || userItem.id, e.target.value)}
-                      disabled={userItem._id === user?.id || userItem.id === user?.id}
-                      className="role-select"
-                    >
-                      <option value="admin">Admin</option>
-                      <option value="staff">Staff</option>
-                      <option value="customer">Customer</option>
-                    </select>
-                  </td>
-                  <td>
-                    <span className={`status-badge ${userItem.isActive ? 'active' : 'inactive'}`}>
-                      {userItem.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td>{formatDate(userItem.createdAt)}</td>
-                  <td>
-                    <button
-                      className={userItem.isActive ? 'btn-danger' : 'btn-primary'}
-                      onClick={() => handleStatusChange(userItem._id || userItem.id, userItem.isActive)}
-                      disabled={userItem._id === user?.id || userItem.id === user?.id}
-                      style={{ fontSize: '12px', padding: '6px 10px' }}
-                    >
-                      {userItem.isActive ? 'Deactivate' : 'Activate'}
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-            </div>
-          </div>
-        </div>
+    <PageShell title="User Management" image="/images/lobby-concierge.jpg">
+      <section className="ci-card shadow-md p-5 flex flex-wrap items-end gap-4">
+        <FormField label="Role" className="w-48">
+          <select value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value })} className="ci-input">
+            <option value="">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="staff">Staff</option>
+            <option value="customer">Customer</option>
+          </select>
+        </FormField>
+        <FormField label="Status" className="w-48">
+          <select value={filters.isActive} onChange={(e) => setFilters({ ...filters, isActive: e.target.value })} className="ci-input">
+            <option value="">All</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </FormField>
+        <button className="ci-btn-ghost py-3" onClick={() => setFilters({ role: '', isActive: '' })}>Clear Filters</button>
       </section>
-    </div>
+
+      {error && <div className="ci-error">{error}</div>}
+
+      {loading && users.length === 0 ? (
+        <Loader />
+      ) : (
+        <div className="ci-card shadow-md overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr>{['Name', 'Email', 'Role', 'Status', 'Created', 'Actions'].map((h) => <th key={h} className="ci-th">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {users.length === 0 ? (
+                <tr><td colSpan="6" className="ci-td text-center text-on-surface-muted py-10">No users found</td></tr>
+              ) : (
+                users.map((userItem) => {
+                  const id = userItem._id || userItem.id;
+                  const isSelf = userItem._id === user?.id || userItem.id === user?.id;
+                  return (
+                    <tr key={id} className="hover:bg-surface-subtle">
+                      <td className="ci-td">
+                        <div className="flex items-center gap-3">
+                          <span className="w-9 h-9 rounded-full bg-charcoal text-on-charcoal flex items-center justify-center font-headline text-title-sm shrink-0">
+                            {(userItem.name || '?').charAt(0).toUpperCase()}
+                          </span>
+                          <span className="font-medium">{userItem.name}</span>
+                        </div>
+                      </td>
+                      <td className="ci-td text-on-surface-muted">{userItem.email}</td>
+                      <td className="ci-td">
+                        <select value={userItem.role} onChange={(e) => handleRoleChange(id, e.target.value)} disabled={isSelf} className="rounded border border-outline-strong bg-surface px-2.5 py-1.5 text-body-sm focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60">
+                          <option value="admin">Admin</option>
+                          <option value="staff">Staff</option>
+                          <option value="customer">Customer</option>
+                        </select>
+                      </td>
+                      <td className="ci-td"><StatusChip status={userItem.isActive ? 'active' : 'inactive'} /></td>
+                      <td className="ci-td text-body-sm whitespace-nowrap">{formatDate(userItem.createdAt)}</td>
+                      <td className="ci-td">
+                        <button className={userItem.isActive ? 'ci-btn-ghost' : 'ci-btn-sm'} onClick={() => handleStatusChange(id, userItem.isActive)} disabled={isSelf}>
+                          {userItem.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </PageShell>
   );
 };
 

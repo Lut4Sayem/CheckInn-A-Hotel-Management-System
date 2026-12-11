@@ -4,13 +4,12 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import '../styles/Theme.css';
-import './AdminRoomsPage.css';
+import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import { getRoomImage } from '../utils/roomImages';
 
 const AdminRoomsPage = () => {
   const { user } = useAuth();
@@ -147,201 +146,104 @@ const AdminRoomsPage = () => {
   };
 
   if (user?.role !== 'admin') {
-    return <div className="admin-only">Admin access required</div>;
+    return <PageShell title="Rooms"><div className="ci-error">Admin access required</div></PageShell>;
   }
 
-  if (loading) {
-    return <Loader />;
-  }
 
   return (
-    <div className="app-page">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">room management</h1>
-          <p className="page-subtitle">manage rooms, types, pricing, and availability.</p>
-        </div>
-        <div className="page-actions">
-          <button
-            className="btn-primary"
-            onClick={() => setShowForm(true)}
-            disabled={showForm}
-          >
-            add new room
-          </button>
-          <Link className="btn-secondary" to="/admin/dashboard">
-            back to dashboard
-          </Link>
-        </div>
-      </header>
+    <PageShell title="Room Management" image="/images/executive-suite.jpg">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-body-md text-on-surface-muted">Manage rooms, types, pricing, and availability. {rooms.length} rooms in total.</p>
+        <button className="ci-btn-sm" onClick={() => setShowForm(true)} disabled={showForm}>
+          <span className="material-symbols-outlined">add</span>
+          Add New Room
+        </button>
+      </div>
 
-      <section className="page-content">
-        {error && <div className="error-message">{error}</div>}
+      {error && <div className="ci-error">{error}</div>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className={showForm ? 'lg:col-span-8' : 'lg:col-span-12'}>
+          {loading ? (
+            <Loader />
+          ) : rooms.length === 0 ? (
+            <EmptyState>No rooms found. Create your first room!</EmptyState>
+          ) : (
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${showForm ? '' : 'lg:grid-cols-3'} gap-6`}>
+              {rooms.map((room) => (
+                <article key={room._id || room.id} className="ci-card shadow-md overflow-hidden flex flex-col">
+                  <div className="relative">
+                    <img src={getRoomImage(room)} alt={`Room ${room.code}`} className="w-full h-44 object-cover" />
+                    <span className="absolute top-3 left-3"><StatusChip status={room.status} /></span>
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-headline text-headline-md uppercase">{room.code}</h3>
+                        <p className="text-body-sm text-on-surface-muted capitalize">{room.type} • Max {room.maxGuests} guests</p>
+                      </div>
+                      <span className="font-headline text-title-sm text-primary tabular-nums whitespace-nowrap">
+                        {formatCurrency(room.pricePerNight)}<span className="text-body-sm text-on-surface-muted font-normal">/night</span>
+                      </span>
+                    </div>
+                    {room.amenities?.length > 0 && <p className="text-body-sm text-on-surface-muted">{room.amenities.join(', ')}</p>}
+                    <div className="flex gap-2 mt-auto pt-3 border-t border-outline">
+                      <button className="ci-btn-sm flex-1" onClick={() => handleEdit(room)}>
+                        <span className="material-symbols-outlined">edit</span>Edit
+                      </button>
+                      <button className="ci-btn-ghost flex-1" onClick={() => handleDelete(room._id || room.id)}>
+                        <span className="material-symbols-outlined">delete</span>Delete
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
 
         {showForm && (
-          <div className="card">
-            <div className="card-header">{editingRoom ? 'Edit Room' : 'Create New Room'}</div>
-            <div className="card-body">
-          <h2>{editingRoom ? 'Edit Room' : 'Create New Room'}</h2>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div className="form-group">
-                <label style={{ fontWeight: 800, color: '#0b1b2a', textTransform: 'capitalize' }}>Room Code *</label>
-                <input
-                  type="text"
-                  name="code"
-                  value={formData.code}
-                  onChange={handleInputChange}
-                  required
-                  placeholder="e.g., 101"
-                />
+          <aside className="lg:col-span-4 ci-card shadow-lg p-6 lg:sticky lg:top-6">
+            <h2 className="font-headline text-headline-md mb-5">{editingRoom ? 'Edit Room' : 'Create New Room'}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField label="Room Code *">
+                  <input type="text" name="code" value={formData.code} onChange={handleInputChange} required placeholder="e.g., 101" className="ci-input" />
+                </FormField>
+                <FormField label="Room Type *">
+                  <select name="type" value={formData.type} onChange={handleInputChange} required className="ci-input">
+                    <option value="single">Single</option>
+                    <option value="double">Double</option>
+                    <option value="suite">Suite</option>
+                  </select>
+                </FormField>
+                <FormField label="Price / Night *">
+                  <input type="number" name="pricePerNight" value={formData.pricePerNight} onChange={handleInputChange} required min="0" step="0.01" className="ci-input" />
+                </FormField>
+                <FormField label="Max Guests *">
+                  <input type="number" name="maxGuests" value={formData.maxGuests} onChange={handleInputChange} required min="1" className="ci-input" />
+                </FormField>
               </div>
-              <div className="form-group">
-                <label>Room Type *</label>
-                <select
-                  name="type"
-                  value={formData.type}
-                  onChange={handleInputChange}
-                  required
-                >
-                  <option value="single">Single</option>
-                  <option value="double">Double</option>
-                  <option value="suite">Suite</option>
+              <FormField label="Free Amenities (comma-separated) *">
+                <input type="text" name="amenities" value={formData.amenities} onChange={handleInputChange} placeholder="Breakfast, WiFi, TV, AC, Room Service" className="ci-input" />
+                <span className="text-body-sm text-on-surface-muted">Included in the room price. Breakfast is included by default.</span>
+              </FormField>
+              <FormField label="Status *">
+                <select name="status" value={formData.status} onChange={handleInputChange} required className="ci-input">
+                  <option value="available">Available</option>
+                  <option value="booked">Booked</option>
+                  <option value="maintenance">Maintenance</option>
                 </select>
+              </FormField>
+              <div className="flex gap-3 pt-2">
+                <button type="submit" className="ci-btn flex-1">{editingRoom ? 'Update Room' : 'Create Room'}</button>
+                <button type="button" className="ci-btn-ghost" onClick={handleCancel}>Cancel</button>
               </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label>Price Per Night *</label>
-                <input
-                  type="number"
-                  name="pricePerNight"
-                  value={formData.pricePerNight}
-                  onChange={handleInputChange}
-                  required
-                  min="0"
-                  step="0.01"
-                />
-              </div>
-              <div className="form-group">
-                <label>Max Guests *</label>
-                <input
-                  type="number"
-                  name="maxGuests"
-                  value={formData.maxGuests}
-                  onChange={handleInputChange}
-                  required
-                  min="1"
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>
-                Free Amenities (comma-separated) *
-                <span style={{ fontSize: '12px', color: '#666', display: 'block', marginTop: '4px', fontWeight: 'normal' }}>
-                  These are included in room price (e.g., Breakfast, WiFi, TV, AC). Breakfast is included by default.
-                </span>
-              </label>
-              <input
-                type="text"
-                name="amenities"
-                value={formData.amenities}
-                onChange={handleInputChange}
-                placeholder="Breakfast, WiFi, TV, AC, Room Service"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Status *</label>
-              <select
-                name="status"
-                value={formData.status}
-                onChange={handleInputChange}
-                required
-              >
-                <option value="available">Available</option>
-                <option value="booked">Booked</option>
-                <option value="maintenance">Maintenance</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
-              <button type="submit" className="btn-primary">
-                {editingRoom ? 'Update Room' : 'Create Room'}
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={handleCancel}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-            </div>
-          </div>
+            </form>
+          </aside>
         )}
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '18px' }}>
-        {rooms.length === 0 ? (
-          <div className="card" style={{ gridColumn: '1 / -1', textAlign: 'center' }}>
-            <div className="card-body">
-              <p className="empty-state">No rooms found. Create your first room!</p>
-            </div>
-          </div>
-        ) : (
-          rooms.map((room) => (
-            <div key={room._id || room.id} className="card">
-              <div className="card-body">
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <h3 style={{ margin: 0, fontWeight: 900, textTransform: 'uppercase', color: '#0b1b2a' }}>{room.code}</h3>
-                  <span style={{ 
-                    padding: '6px 10px', 
-                    borderRadius: '8px', 
-                    fontSize: '12px', 
-                    fontWeight: 800, 
-                    textTransform: 'capitalize',
-                    background: room.status === 'available' ? 'rgba(39,174,96,0.16)' : room.status === 'booked' ? 'rgba(243,156,18,0.16)' : 'rgba(231,76,60,0.16)',
-                    color: room.status === 'available' ? '#27ae60' : room.status === 'booked' ? '#f39c12' : '#e74c3c'
-                  }}>
-                    {room.status}
-                  </span>
-                </div>
-                <div style={{ fontSize: '14px', lineHeight: '1.6' }}>
-                  <p style={{ margin: '4px 0' }}><strong>Type:</strong> {room.type}</p>
-                  <p style={{ margin: '4px 0' }}><strong>Price:</strong> {formatCurrency(room.pricePerNight)}/night</p>
-                  <p style={{ margin: '4px 0' }}><strong>Max Guests:</strong> {room.maxGuests}</p>
-                  {room.amenities && room.amenities.length > 0 && (
-                    <p style={{ margin: '4px 0' }}><strong>Amenities:</strong> {room.amenities.join(', ')}</p>
-                  )}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                <button
-                  className="btn-primary"
-                  onClick={() => handleEdit(room)}
-                  style={{ fontSize: '14px', padding: '8px 12px' }}
-                >
-                  Edit
-                </button>
-                <button
-                  className="btn-danger"
-                  onClick={() => handleDelete(room._id || room.id)}
-                  style={{ fontSize: '14px', padding: '8px 12px' }}
-                >
-                  Delete
-                </button>
-              </div>
-              </div>
-            </div>
-          ))
-        )}
-        </div>
-      </section>
-    </div>
+      </div>
+    </PageShell>
   );
 };
 

@@ -107,7 +107,7 @@ const Home = () => {
                     </li>
                   ))}
                 </ul>
-                <Link to="/customer/rooms" className="angled-tab bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-9 py-4 shrink-0 transition-colors">Book Now</Link>
+                <Link to="/customer/rooms" className="angled-tab bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-6 sm:px-9 py-4 shrink-0 transition-colors">Book Now</Link>
               </div>
             </nav>
           </header>

@@ -139,7 +139,7 @@ const PageShell = ({ title, image = '/images/hero-dusk-resort.jpg', children }) 
                   </li>
                 ))}
               </ul>
-              <Link to={nav.tab[0]} className="angled-tab bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-9 py-4 shrink-0 transition-colors">
+              <Link to={nav.tab[0]} className="angled-tab bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-6 sm:px-9 py-4 shrink-0 transition-colors">
                 {nav.tab[1]}
               </Link>
             </div>
