@@ -9,7 +9,7 @@ import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
 import StayCard from '../components/StayCard';
-import './FrontDeskDashboard.css';
+import PageShell from '../components/PageShell';
 
 const FrontDeskDashboard = () => {
   const { user } = useAuth();
@@ -91,199 +91,85 @@ const FrontDeskDashboard = () => {
   };
 
   if (!user || !['staff', 'admin'].includes(user.role)) {
-    return <div className="staff-only">Staff/Admin access required</div>;
+    return <PageShell title="Front Desk"><div className="ci-error">Staff/Admin access required</div></PageShell>;
   }
 
-  if (loading && !overview) {
-    return <Loader />;
-  }
+
+  const columns = overview
+    ? [
+        { key: 'arrivals', title: "Today's Arrivals", icon: 'flight_land', empty: 'No arrivals scheduled for today', data: overview.arrivals, dateLabel: 'Check-in', date: 'checkInDate', action: 'Check In', onAction: handleCheckIn },
+        { key: 'inHouse', title: 'In-House Guests', icon: 'hotel', empty: 'No guests currently checked in', data: overview.inHouse, dateLabel: 'Check-out', date: 'checkOutDate', action: 'Check Out', onAction: handleCheckOut },
+        { key: 'departures', title: "Today's Departures", icon: 'flight_takeoff', empty: 'No departures scheduled for today', data: overview.departures, dateLabel: 'Check-out', date: 'checkOutDate', action: 'Check Out', onAction: handleCheckOut, showAmount: true },
+      ]
+    : [];
 
   return (
-    <div className="front-desk-dashboard">
-      <div className="page-header">
-        <h1>Front Desk Dashboard</h1>
-        <button className="btn-refresh" onClick={fetchOverview} disabled={loading}>
+    <PageShell title="Front Desk" image="/images/lobby-concierge.jpg">
+      <div className="flex items-center justify-between">
+        <p className="text-body-md text-on-surface-muted">
+          {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+        </p>
+        <button className="ci-btn-ghost" onClick={fetchOverview} disabled={loading}>
+          <span className="material-symbols-outlined">refresh</span>
           {loading ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
 
-      {error && <div className="error-message">{error}</div>}
+      {error && <div className="ci-error">{error}</div>}
+      {loading && !overview && <Loader />}
 
       {overview && (
-        <div className="overview-grid">
-          {/* Today's Arrivals */}
-          <div className="section-card arrivals-card">
-            <div className="section-header">
-              <h2>
-                Today's Arrivals
-                <span className="count-badge">{overview.arrivals.count}</span>
-              </h2>
-            </div>
-            <div className="bookings-list">
-              {overview.arrivals.bookings.length === 0 ? (
-                <p className="empty-message">No arrivals scheduled for today</p>
-              ) : (
-                overview.arrivals.bookings.map((booking) => (
-                  <div
-                    key={booking._id || booking.id}
-                    className="booking-item"
-                    onClick={() => setSelectedBooking(booking)}
-                  >
-                    <div className="booking-main-info">
-                      <div className="guest-name">
-                        {booking.guest?.name || 'N/A'}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          {columns.map((col) => (
+            <section key={col.key} className="bg-surface-subtle border border-outline rounded overflow-hidden">
+              <header className="bg-charcoal text-on-charcoal px-5 py-4 flex items-center justify-between">
+                <h2 className="font-headline text-title-sm uppercase flex items-center gap-2">
+                  <span className="material-symbols-outlined text-crimson">{col.icon}</span>
+                  {col.title}
+                </h2>
+                <span className="min-w-[28px] h-7 px-2 rounded-full bg-primary flex items-center justify-center font-label text-label-sm">{col.data.count}</span>
+              </header>
+              <div className="p-4 space-y-3">
+                {col.data.bookings.length === 0 ? (
+                  <p className="text-body-sm text-on-surface-muted text-center py-8">{col.empty}</p>
+                ) : (
+                  col.data.bookings.map((booking) => {
+                    const id = booking._id || booking.id;
+                    return (
+                      <div key={id} onClick={() => setSelectedBooking(booking)} className="ci-card p-4 cursor-pointer hover:border-primary transition-colors space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-headline text-title-sm">{booking.guest?.name || 'N/A'}</p>
+                            <p className="text-body-sm text-on-surface-muted">Room {booking.room?.code || 'N/A'}</p>
+                          </div>
+                          <span className="ci-chip bg-surface-subtle text-on-surface-muted">{booking.totalNights} nights</span>
+                        </div>
+                        <div className="flex items-center justify-between text-body-sm">
+                          <span className="text-on-surface-muted">{col.dateLabel}: <span className="text-on-surface tabular-nums">{formatDate(booking[col.date])}</span></span>
+                          {col.showAmount && <span className="font-medium tabular-nums">{formatCurrency(booking.totalAmount)}</span>}
+                        </div>
+                        <button
+                          className="ci-btn-sm w-full"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            col.onAction(id);
+                          }}
+                          disabled={actionLoading[id]}
+                        >
+                          {actionLoading[id] ? 'Processing...' : col.action}
+                        </button>
                       </div>
-                      <div className="room-code">Room {booking.room?.code || 'N/A'}</div>
-                    </div>
-                    <div className="booking-details">
-                      <div className="detail-item">
-                        <span className="detail-label">Check-in:</span>
-                        <span className="detail-value">
-                          {formatDate(booking.checkInDate)}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <span className="detail-label">Nights:</span>
-                        <span className="detail-value">{booking.totalNights}</span>
-                      </div>
-                    </div>
-                    <button
-                      className="btn-check-in"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCheckIn(booking._id || booking.id);
-                      }}
-                      disabled={actionLoading[booking._id || booking.id]}
-                    >
-                      {actionLoading[booking._id || booking.id]
-                        ? 'Processing...'
-                        : 'Check In'}
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          {/* In-House Guests */}
-          <div className="section-card in-house-card">
-            <div className="section-header">
-              <h2>
-                In-House Guests
-                <span className="count-badge">{overview.inHouse.count}</span>
-              </h2>
-            </div>
-            <div className="bookings-list">
-              {overview.inHouse.bookings.length === 0 ? (
-                <p className="empty-message">No guests currently checked in</p>
-              ) : (
-                overview.inHouse.bookings.map((booking) => (
-                  <div
-                    key={booking._id || booking.id}
-                    className="booking-item"
-                    onClick={() => setSelectedBooking(booking)}
-                  >
-                    <div className="booking-main-info">
-                      <div className="guest-name">
-                        {booking.guest?.name || 'N/A'}
-                      </div>
-                      <div className="room-code">Room {booking.room?.code || 'N/A'}</div>
-                    </div>
-                    <div className="booking-details">
-                      <div className="detail-item">
-                        <span className="detail-label">Check-out:</span>
-                        <span className="detail-value">
-                          {formatDate(booking.checkOutDate)}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <span className="detail-label">Nights:</span>
-                        <span className="detail-value">{booking.totalNights}</span>
-                      </div>
-                    </div>
-                    <button
-                      className="btn-check-out"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCheckOut(booking._id || booking.id);
-                      }}
-                      disabled={actionLoading[booking._id || booking.id]}
-                    >
-                      {actionLoading[booking._id || booking.id]
-                        ? 'Processing...'
-                        : 'Check Out'}
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          {/* Today's Departures */}
-          <div className="section-card departures-card">
-            <div className="section-header">
-              <h2>
-                Today's Departures
-                <span className="count-badge">{overview.departures.count}</span>
-              </h2>
-            </div>
-            <div className="bookings-list">
-              {overview.departures.bookings.length === 0 ? (
-                <p className="empty-message">No departures scheduled for today</p>
-              ) : (
-                overview.departures.bookings.map((booking) => (
-                  <div
-                    key={booking._id || booking.id}
-                    className="booking-item"
-                    onClick={() => setSelectedBooking(booking)}
-                  >
-                    <div className="booking-main-info">
-                      <div className="guest-name">
-                        {booking.guest?.name || 'N/A'}
-                      </div>
-                      <div className="room-code">Room {booking.room?.code || 'N/A'}</div>
-                    </div>
-                    <div className="booking-details">
-                      <div className="detail-item">
-                        <span className="detail-label">Check-out:</span>
-                        <span className="detail-value">
-                          {formatDate(booking.checkOutDate)}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <span className="detail-label">Amount:</span>
-                        <span className="detail-value amount">
-                          {formatCurrency(booking.totalAmount)}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      className="btn-check-out"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCheckOut(booking._id || booking.id);
-                      }}
-                      disabled={actionLoading[booking._id || booking.id]}
-                    >
-                      {actionLoading[booking._id || booking.id]
-                        ? 'Processing...'
-                        : 'Check Out'}
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
-      {selectedBooking && (
-        <StayCard
-          booking={selectedBooking}
-          onClose={() => setSelectedBooking(null)}
-        />
-      )}
-    </div>
+      {selectedBooking && <StayCard booking={selectedBooking} onClose={() => setSelectedBooking(null)} />}
+    </PageShell>
   );
 };
 

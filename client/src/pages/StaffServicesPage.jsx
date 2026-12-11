@@ -9,7 +9,7 @@ import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import './StaffServicesPage.css';
+import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
 
 const StaffServicesPage = () => {
   const { user } = useAuth();
@@ -128,180 +128,120 @@ const StaffServicesPage = () => {
   };
 
   if (!user || !['staff', 'admin'].includes(user.role)) {
-    return <div className="staff-only">Staff/Admin access required</div>;
+    return <PageShell title="Booking Services"><div className="ci-error">Staff/Admin access required</div></PageShell>;
   }
 
-  if (loading && bookings.length === 0) {
-    return <Loader />;
-  }
+
+  const openBookings = bookings.filter((b) => !['cancelled', 'checked_out'].includes(b.status));
 
   return (
-    <div className="staff-services-page">
-      <div className="page-header">
-        <h1>Manage Booking Services</h1>
-      </div>
+    <PageShell title="Booking Services" image="/images/express-laundry.jpg">
+      {error && <div className="ci-error">{error}</div>}
 
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="services-layout">
-        <div className="bookings-panel">
-          <h2>Select Booking</h2>
-          <div className="bookings-list">
-            {bookings.length === 0 ? (
-              <div className="empty-state">No bookings found</div>
-            ) : (
-              bookings
-                .filter((b) => !['cancelled', 'checked_out'].includes(b.status))
-                .map((booking) => (
-                  <div
-                    key={booking._id || booking.id}
-                    className={`booking-card ${
-                      selectedBooking === (booking._id || booking.id) ? 'selected' : ''
-                    }`}
-                    onClick={() => setSelectedBooking(booking._id || booking.id)}
-                  >
-                    <div className="booking-header">
-                      <strong>Booking #{String(booking._id || booking.id).slice(-8)}</strong>
-                      <span className={`status-badge status-${booking.status}`}>
-                        {booking.status.replace('_', ' ')}
-                      </span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <section className="lg:col-span-4 space-y-4">
+          <h2 className="font-headline text-title-sm uppercase">Select Booking</h2>
+          {loading && bookings.length === 0 ? (
+            <Loader />
+          ) : openBookings.length === 0 ? (
+            <EmptyState>No bookings found</EmptyState>
+          ) : (
+            <div className="space-y-3 max-h-[640px] overflow-y-auto pr-1">
+              {openBookings.map((booking) => {
+                const id = booking._id || booking.id;
+                const active = selectedBooking === id;
+                return (
+                  <button key={id} onClick={() => setSelectedBooking(id)} className={`w-full text-left ci-card p-4 transition-colors ${active ? 'border-primary ring-1 ring-primary' : 'hover:border-primary'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-headline text-title-sm">Booking #{String(id).slice(-8)}</span>
+                      <StatusChip status={booking.status} />
                     </div>
-                    <div className="booking-details">
-                      <div>Guest: {booking.guest?.name || 'N/A'}</div>
-                      <div>Room: {booking.room?.code || 'N/A'}</div>
-                      <div>
-                        {formatDate(booking.checkInDate)} - {formatDate(booking.checkOutDate)}
-                      </div>
-                    </div>
-                  </div>
-                ))
-            )}
-          </div>
-        </div>
+                    <p className="text-body-sm mt-1">{booking.guest?.name || 'N/A'} • Room {booking.room?.code || 'N/A'}</p>
+                    <p className="text-body-sm text-on-surface-muted">{formatDate(booking.checkInDate)} - {formatDate(booking.checkOutDate)}</p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
-        <div className="services-panel">
+        <section className="lg:col-span-8 space-y-6">
           {selectedBooking ? (
             <>
-              <div className="panel-header">
-                <h2>Services for Booking</h2>
-                <button
-                  className="btn-primary"
-                  onClick={() => setShowAddForm(!showAddForm)}
-                >
-                  {showAddForm ? 'Cancel' : '+ Add Service'}
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-title-sm uppercase">Services for Booking #{String(selectedBooking).slice(-8)}</h2>
+                <button className="ci-btn-sm" onClick={() => setShowAddForm(!showAddForm)}>
+                  <span className="material-symbols-outlined">{showAddForm ? 'close' : 'add'}</span>
+                  {showAddForm ? 'Cancel' : 'Add Service'}
                 </button>
               </div>
 
               {showAddForm && (
-                <div className="add-service-form">
-                  <h3>Add Service</h3>
-                  <form onSubmit={handleAddService}>
-                    <div className="form-group">
-                      <label>Service</label>
-                      <select
-                        name="serviceId"
-                        value={formData.serviceId}
-                        onChange={handleInputChange}
-                        required
-                      >
-                        <option value="">Select a service</option>
-                        {availableServices.map((service) => (
-                          <option key={service._id || service.id} value={service._id || service.id}>
-                            {service.name} - {formatCurrency(service.price)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="form-group">
-                      <label>Quantity</label>
-                      <input
-                        type="number"
-                        name="quantity"
-                        value={formData.quantity}
-                        onChange={handleInputChange}
-                        min="1"
-                        required
-                      />
-                    </div>
-                    <div className="form-actions">
-                      <button type="submit" className="btn-save">
-                        Add Service
-                      </button>
-                    </div>
-                  </form>
-                </div>
+                <form onSubmit={handleAddService} className="ci-card shadow-md p-5 grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+                  <FormField label="Service" className="sm:col-span-2">
+                    <select name="serviceId" value={formData.serviceId} onChange={handleInputChange} required className="ci-input">
+                      <option value="">Select a service</option>
+                      {availableServices.map((service) => (
+                        <option key={service._id || service.id} value={service._id || service.id}>
+                          {service.name} - {formatCurrency(service.price)}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField label="Quantity">
+                    <input type="number" name="quantity" value={formData.quantity} onChange={handleInputChange} min="1" required className="ci-input" />
+                  </FormField>
+                  <button type="submit" className="ci-btn py-2.5">Add Service</button>
+                </form>
               )}
 
-              <div className="service-usages-list">
-                {serviceUsages.length === 0 ? (
-                  <div className="empty-state">
-                    No services added to this booking yet
-                  </div>
-                ) : (
-                  <table className="services-table">
+              {serviceUsages.length === 0 ? (
+                <EmptyState>No services added to this booking yet</EmptyState>
+              ) : (
+                <div className="ci-card shadow-md overflow-x-auto">
+                  <table className="w-full">
                     <thead>
                       <tr>
-                        <th>Service</th>
-                        <th>Quantity</th>
-                        <th>Unit Price</th>
-                        <th>Total</th>
-                        <th>Actions</th>
+                        {['Service', 'Quantity', 'Unit Price', 'Total', 'Actions'].map((h) => <th key={h} className="ci-th">{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {serviceUsages.map((usage) => (
-                        <tr key={usage._id || usage.id}>
-                          <td>
-                            <div className="service-name">
-                              {usage.service?.name || 'N/A'}
-                            </div>
-                            {usage.service?.description && (
-                              <div className="service-description">
-                                {usage.service.description}
-                              </div>
-                            )}
+                        <tr key={usage._id || usage.id} className="hover:bg-surface-subtle">
+                          <td className="ci-td">
+                            <div className="font-medium">{usage.service?.name || 'N/A'}</div>
+                            {usage.service?.description && <div className="text-body-sm text-on-surface-muted">{usage.service.description}</div>}
                           </td>
-                          <td>{usage.quantity}</td>
-                          <td>{formatCurrency(usage.service?.price || 0)}</td>
-                          <td className="amount">{formatCurrency(usage.amount)}</td>
-                          <td>
-                            <button
-                              className="btn-remove"
-                              onClick={() => handleRemoveService(usage._id || usage.id)}
-                            >
-                              Remove
-                            </button>
+                          <td className="ci-td tabular-nums">{usage.quantity}</td>
+                          <td className="ci-td tabular-nums">{formatCurrency(usage.service?.price || 0)}</td>
+                          <td className="ci-td tabular-nums font-medium">{formatCurrency(usage.amount)}</td>
+                          <td className="ci-td">
+                            <button className="ci-btn-ghost" onClick={() => handleRemoveService(usage._id || usage.id)}>Remove</button>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr>
-                        <td colSpan="3" className="total-label">
-                          <strong>Total Services:</strong>
-                        </td>
-                        <td className="total-amount">
-                          <strong>
-                            {formatCurrency(
-                              serviceUsages.reduce((sum, u) => sum + u.amount, 0)
-                            )}
-                          </strong>
-                        </td>
-                        <td></td>
+                      <tr className="bg-charcoal text-on-charcoal">
+                        <td colSpan="3" className="px-4 py-3 text-right font-headline text-title-sm uppercase">Total Services</td>
+                        <td className="px-4 py-3 font-headline text-title-sm tabular-nums">{formatCurrency(serviceUsages.reduce((sum, u) => sum + u.amount, 0))}</td>
+                        <td />
                       </tr>
                     </tfoot>
                   </table>
-                )}
-              </div>
+                </div>
+              )}
             </>
           ) : (
-            <div className="empty-selection">
-              <p>Select a booking to view and manage its services</p>
+            <div className="relative rounded overflow-hidden min-h-[360px] flex items-center justify-center text-center">
+              <img src="/images/express-laundry.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-charcoal/70" />
+              <p className="relative font-script text-script-banner-mobile text-on-charcoal px-6">Select a booking to manage its services</p>
             </div>
           )}
-        </div>
+        </section>
       </div>
-    </div>
+    </PageShell>
   );
 };
 

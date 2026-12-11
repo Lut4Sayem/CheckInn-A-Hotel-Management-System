@@ -102,7 +102,7 @@ const PageShell = ({ title, image = '/images/hero-dusk-resort.jpg', children }) 
 
   return (
     <div className="min-h-screen flex flex-col bg-surface">
-      <section className="relative w-full min-h-[290px] overflow-hidden flex flex-col justify-between pb-10">
+      <section className="relative w-full min-h-[290px] overflow-hidden flex flex-col justify-between pb-10 print:hidden">
         <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-charcoal/65" />
 
@@ -152,11 +152,11 @@ const PageShell = ({ title, image = '/images/hero-dusk-resort.jpg', children }) 
         </div>
       </section>
 
-      <main className="flex-1 bg-surface py-12 px-6">
+      <main className="flex-1 bg-surface py-12 px-6 print:p-0">
         <div className="max-w-6xl mx-auto space-y-12">{children}</div>
       </main>
 
-      <footer className="bg-footer-dark text-on-charcoal/70 py-6 px-6 text-center text-body-sm">
+      <footer className="bg-footer-dark text-on-charcoal/70 py-6 px-6 text-center text-body-sm print:hidden">
         © {new Date().getFullYear()} CheckInn Boutique Hotel • Road 71, Gulshan-2, Dhaka
       </footer>
     </div>
@@ -164,3 +164,35 @@ const PageShell = ({ title, image = '/images/hero-dusk-resort.jpg', children }) 
 };
 
 export default PageShell;
+
+export const Modal = ({ title, onClose, children, wide = false }) => (
+  <div className="fixed inset-0 z-50 bg-charcoal/70 flex items-center justify-center p-4" onClick={onClose}>
+    <div className={`bg-surface rounded shadow-2xl w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} max-h-[90vh] overflow-y-auto`} onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center justify-between px-6 py-4 border-b border-outline sticky top-0 bg-surface">
+        <h2 className="font-headline text-headline-md">{title}</h2>
+        <button onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-full hover:bg-surface-subtle flex items-center justify-center">
+          <span className="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div className="p-6">{children}</div>
+    </div>
+  </div>
+);
+
+export const InfoRow = ({ label, children }) => (
+  <div className="flex items-start justify-between gap-4 py-2 border-b border-outline last:border-0">
+    <span className="ci-label text-on-surface-muted pt-0.5">{label}</span>
+    <span className="text-body-md text-right">{children}</span>
+  </div>
+);
+
+export const FormField = ({ label, children, className = '' }) => (
+  <label className={`flex flex-col gap-1.5 ${className}`}>
+    <span className="ci-label">{label}</span>
+    {children}
+  </label>
+);
+
+export const EmptyState = ({ children }) => (
+  <div className="ci-card p-10 text-center text-on-surface-muted">{children}</div>
+);
