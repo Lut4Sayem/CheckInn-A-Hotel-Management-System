@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import formatCurrency from '../utils/formatCurrency';
+import formatCurrency, { hotelSettings } from '../utils/formatCurrency';
 import { Modal, InfoRow, StatusChip } from './PageShell';
 
 const StayCard = ({ booking, onClose }) => {
@@ -37,9 +37,10 @@ const StayCard = ({ booking, onClose }) => {
           {booking.room?.amenities?.length > 0 && <InfoRow label="Amenities">{booking.room.amenities.join(', ')}</InfoRow>}
         </>)}
         {section('Stay Details', <>
-          <InfoRow label="Check-in">{formatDate(booking.checkInDate)}</InfoRow>
-          <InfoRow label="Check-out">{formatDate(booking.checkOutDate)}</InfoRow>
+          <InfoRow label="Check-in">{formatDate(booking.checkInDate)}, from {hotelSettings.defaultCheckInTime}</InfoRow>
+          <InfoRow label="Check-out">{formatDate(booking.checkOutDate)}, by {hotelSettings.defaultCheckOutTime}</InfoRow>
           <InfoRow label="Nights">{booking.totalNights}</InfoRow>
+          <InfoRow label="Guests">{booking.numberOfGuests || 1}</InfoRow>
           <InfoRow label="Total Amount"><span className="font-headline text-primary">{formatCurrency(booking.totalAmount)}</span></InfoRow>
         </>)}
       </div>

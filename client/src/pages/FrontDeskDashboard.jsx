@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { Link } from 'react-router-dom';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
 import StayCard from '../components/StayCard';
@@ -109,10 +110,16 @@ const FrontDeskDashboard = () => {
         <p className="text-body-md text-on-surface-muted">
           {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
         </p>
-        <button className="ci-btn-ghost" onClick={fetchOverview} disabled={loading}>
-          <span className="material-symbols-outlined">refresh</span>
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+        <div className="flex gap-3">
+          <Link to="/customer/rooms" className="ci-btn-sm">
+            <span className="material-symbols-outlined">person_add</span>
+            Walk-in
+          </Link>
+          <button className="ci-btn-ghost" onClick={fetchOverview} disabled={loading}>
+            <span className="material-symbols-outlined">refresh</span>
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="ci-error">{error}</div>}

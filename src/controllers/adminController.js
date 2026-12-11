@@ -8,6 +8,12 @@ import Room from '../models/Room.js';
 import Booking from '../models/Booking.js';
 import Payment from '../models/Payment.js';
 import Settings from '../models/Settings.js';
+import Feedback from '../models/Feedback.js';
+import Notification from '../models/Notification.js';
+import Subscriber from '../models/Subscriber.js';
+import { sendEmail } from '../utils/emailService.js';
+
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { successResponse, errorResponse } from '../utils/ApiResponse.js';
 import { sendCheckInReminder, sendPromotion } from '../services/notificationService.js';
 // import { sendCheckInReminder, sendPromotion } from '../services/notificationService.js';
@@ -202,6 +208,81 @@ export const updateUserStatus = async (req, res, next) => {
  * @param {import('express').Response} res - Express response object
  * @param {import('express').NextFunction} next - Express next function
  */
+/**
+ * Edit a user's name and email (admin)
+ */
+export const updateUserDetails = async (req, res, next) => {
+  try {
+    const { name, email } = req.body;
+    if (!name?.trim() || !email?.trim()) {
+      return res.status(400).json(errorResponse('Name and email are required', null, 400));
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    const taken = await User.findOne({ email: normalizedEmail, _id: { $ne: req.params.id } });
+    if (taken) {
+      return res.status(400).json(errorResponse('Another account already uses this email', null, 400));
+    }
+
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json(errorResponse('User not found', null, 404));
+    }
+    user.name = name.trim();
+    user.email = normalizedEmail;
+    await user.save();
+
+    res.status(200).json(successResponse('User updated', { user }, 200));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete a user (admin). Accounts with booking history are kept so bills and reports stay
+ * correct: those must be deactivated instead.
+ */
+export const deleteUser = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (id === req.user.id) {
+      return res.status(400).json(errorResponse('You cannot delete your own account', null, 400));
+    }
+
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json(errorResponse('User not found', null, 404));
+    }
+
+    const hasHistory = await Booking.exists({ $or: [{ guest: id }, { createdBy: id }] });
+    if (hasHistory) {
+      return res.status(400).json(
+        errorResponse('This account has bookings, so it cannot be deleted. Deactivate it instead.', null, 400)
+      );
+    }
+
+    await Feedback.deleteMany({ customer: id });
+    await Notification.deleteMany({ user: id });
+    await User.findByIdAndDelete(id);
+
+    res.status(200).json(successResponse('User deleted', null, 200));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPublicSettings = async (req, res, next) => {
+  try {
+    const { defaultTaxRate, currencySymbol, defaultCheckInTime, defaultCheckOutTime } = await Settings.getSettings();
+    res.status(200).json(
+      successResponse('Settings retrieved successfully', {
+        settings: { defaultTaxRate, currencySymbol, defaultCheckInTime, defaultCheckOutTime },
+      }, 200)
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getSettings = async (req, res, next) => {
   try {
     const settings = await Settings.getSettings();
@@ -595,7 +676,13 @@ export const sendPromotionEmails = async (req, res, next) => {
     // Get all active customers (or filtered customers)
     const customers = await User.find(userFilter).select('name email');
 
-    if (customers.length === 0) {
+    // Newsletter subscribers who are not already customers (skipped when targeting past guests)
+    const customerEmails = new Set(customers.map((c) => c.email));
+    const subscribers = filterByPastBookings
+      ? []
+      : (await Subscriber.find().select('email')).filter((sub) => !customerEmails.has(sub.email));
+
+    if (customers.length === 0 && subscribers.length === 0) {
       return res.status(200).json(
         successResponse('No customers found', {
           sent: 0,
@@ -635,11 +722,22 @@ export const sendPromotionEmails = async (req, res, next) => {
       }
     }
 
+    for (const sub of subscribers) {
+      try {
+        await sendEmail(sub.email, title, message, `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(message)}</p>`);
+        sent++;
+        results.push({ email: sub.email, status: 'sent' });
+      } catch (error) {
+        failed++;
+        results.push({ email: sub.email, status: 'failed', error: error.message });
+      }
+    }
+
     res.status(200).json(
       successResponse('Promotion emails processed', {
         sent,
         failed,
-        total: customers.length,
+        total: customers.length + subscribers.length,
         results,
       }, 200)
     );

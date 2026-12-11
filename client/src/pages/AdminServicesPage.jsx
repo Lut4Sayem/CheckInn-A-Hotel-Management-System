@@ -34,7 +34,7 @@ const AdminServicesPage = () => {
   const fetchServices = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/services');
+      const response = await api.get('/services?limit=100');
       setServices(response.data.data.services || []);
       setError('');
     } catch (err) {

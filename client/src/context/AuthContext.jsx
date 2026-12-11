@@ -128,8 +128,15 @@ export const AuthProvider = ({ children }) => {
     setAccessToken(token);
   };
 
+  /** Replace the stored user after a profile edit */
+  const updateUser = (userData) => {
+    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(userData);
+  };
+
   const value = {
     user,
+    updateUser,
     accessToken,
     loading,
     login,

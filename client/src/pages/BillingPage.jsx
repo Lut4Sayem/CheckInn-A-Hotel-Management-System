@@ -39,7 +39,7 @@ const BillingPage = () => {
   const fetchBookings = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/bookings');
+      const response = await api.get('/bookings?limit=100'); // shortcut: newest 100 only, add search if the hotel grows
       setBookings(response.data.data.bookings || []);
       setError('');
     } catch (err) {
@@ -306,6 +306,18 @@ const BillingPage = () => {
                       ))}
                     </tbody>
                     <tfoot>
+                      {invoice.totals.tax > 0 && (
+                        <>
+                          <tr>
+                            <td colSpan="3" className="px-4 pt-3 text-right text-body-sm text-on-surface-muted">Subtotal</td>
+                            <td className="px-4 pt-3 text-right tabular-nums">{formatCurrency(invoice.totals.subtotal)}</td>
+                          </tr>
+                          <tr>
+                            <td colSpan="3" className="px-4 pt-1 text-right text-body-sm text-on-surface-muted">Tax ({invoice.totals.taxRate}%)</td>
+                            <td className="px-4 pt-1 text-right tabular-nums">{formatCurrency(invoice.totals.tax)}</td>
+                          </tr>
+                        </>
+                      )}
                       <tr>
                         <td colSpan="3" className="px-4 pt-4 text-right font-headline text-title-sm uppercase">Total</td>
                         <td className="px-4 pt-4 text-right font-headline text-headline-md text-primary tabular-nums">{formatCurrency(invoice.totals.total)}</td>

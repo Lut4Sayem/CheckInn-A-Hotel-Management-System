@@ -176,7 +176,7 @@ const AdminReportsDashboard = () => {
             <LineChart data={revenueData.dailyBreakdown}>
               {grid}
               <XAxis dataKey="date" {...axis} />
-              <YAxis {...axis} tickFormatter={(v) => `৳${v.toLocaleString()}`} width={80} />
+              <YAxis {...axis} tickFormatter={(v) => formatCurrency(v)} width={80} />
               <Tooltip {...tooltipStyle} formatter={(value) => formatCurrency(value)} labelFormatter={(label) => `Date: ${label}`} />
               <Line type="monotone" dataKey="revenue" stroke="#BD0830" strokeWidth={2.5} dot={{ r: 3, fill: '#BD0830' }} name="Revenue" />
             </LineChart>
@@ -191,7 +191,7 @@ const AdminReportsDashboard = () => {
               <BarChart data={Object.entries(revenueData.revenueByMethod).map(([method, amount]) => ({ method: method.toUpperCase(), revenue: amount }))}>
                 {grid}
                 <XAxis dataKey="method" {...axis} />
-                <YAxis {...axis} tickFormatter={(v) => `৳${v.toLocaleString()}`} width={80} />
+                <YAxis {...axis} tickFormatter={(v) => formatCurrency(v)} width={80} />
                 <Tooltip {...tooltipStyle} cursor={{ fill: '#F7F7F7' }} formatter={(value) => formatCurrency(value)} />
                 <Bar dataKey="revenue" fill="#1E1E1E" radius={[4, 4, 0, 0]} maxBarSize={56} name="Revenue" />
               </BarChart>
@@ -219,7 +219,7 @@ const AdminReportsDashboard = () => {
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={topServices.map((service) => ({ name: service.serviceName, revenue: service.totalRevenue }))} layout="vertical">
                 <CartesianGrid stroke="#E5E5E5" horizontal={false} />
-                <XAxis type="number" {...axis} tickFormatter={(v) => `৳${v.toLocaleString()}`} />
+                <XAxis type="number" {...axis} tickFormatter={(v) => formatCurrency(v)} />
                 <YAxis dataKey="name" type="category" width={150} {...axis} />
                 <Tooltip {...tooltipStyle} cursor={{ fill: '#F7F7F7' }} formatter={(value) => formatCurrency(value)} />
                 <Bar dataKey="revenue" fill="#BD0830" radius={[0, 4, 4, 0]} maxBarSize={28} name="Revenue" />

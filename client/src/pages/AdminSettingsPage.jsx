@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
+import { loadHotelSettings } from '../utils/formatCurrency';
 import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
 
@@ -72,6 +73,7 @@ const AdminSettingsPage = () => {
       };
 
       await api.patch('/admin/settings', updateData);
+      await loadHotelSettings(api);
       showNotification('Settings updated successfully', 'success');
     } catch (err) {
       const errorMsg = err.response?.data?.message || 'Failed to update settings';

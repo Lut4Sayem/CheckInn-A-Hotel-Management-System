@@ -7,12 +7,15 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
-import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import PageShell, { Pager, StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
+import UserEditDelete from '../components/UserEditDelete';
 
 const AdminStaffAccountsPage = () => {
   const { user } = useAuth();
   const { showNotification } = useNotification();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,7 +33,10 @@ const AdminStaffAccountsPage = () => {
     if (user?.role === 'admin') {
       fetchStaff();
     }
-  }, [user, filters]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchStaff = async () => {
     try {
@@ -38,7 +44,9 @@ const AdminStaffAccountsPage = () => {
       const params = new URLSearchParams();
       if (filters.isActive !== '') params.append('isActive', filters.isActive);
 
+      params.append('page', page);
       const response = await api.get(`/admin/staff?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       setStaff(response.data.data.staff || []);
       setError('');
     } catch (err) {
@@ -159,9 +167,12 @@ const AdminStaffAccountsPage = () => {
                         <td className="ci-td"><StatusChip status={staffMember.isActive ? 'active' : 'inactive'} /></td>
                         <td className="ci-td text-body-sm whitespace-nowrap">{formatDate(staffMember.createdAt)}</td>
                         <td className="ci-td">
-                          <button className={staffMember.isActive ? 'ci-btn-ghost' : 'ci-btn-sm'} onClick={() => handleStatusChange(staffMember._id || staffMember.id, staffMember.isActive)}>
-                            {staffMember.isActive ? 'Deactivate' : 'Activate'}
-                          </button>
+                          <div className="flex flex-wrap gap-2">
+                            <button className={staffMember.isActive ? 'ci-btn-ghost' : 'ci-btn-sm'} onClick={() => handleStatusChange(staffMember._id || staffMember.id, staffMember.isActive)}>
+                              {staffMember.isActive ? 'Deactivate' : 'Activate'}
+                            </button>
+                            <UserEditDelete person={staffMember} onChanged={fetchStaff} />
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -170,6 +181,7 @@ const AdminStaffAccountsPage = () => {
               </table>
             </div>
           )}
+          <Pager pagination={pagination} onPage={setPage} />
         </div>
 
         {showForm && (

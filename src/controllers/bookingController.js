@@ -6,6 +6,9 @@
 import Booking from '../models/Booking.js';
 import Room from '../models/Room.js';
 import Payment from '../models/Payment.js';
+import User from '../models/User.js';
+import Settings from '../models/Settings.js';
+import crypto from 'crypto';
 import { successResponse, errorResponse } from '../utils/ApiResponse.js';
 import { isRoomAvailable, getBookedRoomIds } from '../utils/roomAvailability.js';
 import {
@@ -25,8 +28,9 @@ import {
  */
 export const createBooking = async (req, res, next) => {
   try {
-    const { roomId, checkInDate, checkOutDate, numberOfGuests } = req.body;
-    const userId = req.user.id;
+    const { roomId, checkInDate, checkOutDate, numberOfGuests, guestName, guestEmail } = req.body;
+    const isStaffBooking = ['staff', 'admin'].includes(req.user.role);
+    let userId = req.user.id;
 
     // Validation
     if (!roomId || !checkInDate || !checkOutDate) {
@@ -69,6 +73,9 @@ export const createBooking = async (req, res, next) => {
     }
 
     // Check number of guests
+    if (numberOfGuests !== undefined && (!Number.isInteger(Number(numberOfGuests)) || numberOfGuests < 1)) {
+      return res.status(400).json(errorResponse('Number of guests must be at least 1', null, 400));
+    }
     if (numberOfGuests && numberOfGuests > room.maxGuests) {
       return res.status(400).json(
         errorResponse(`Room can accommodate maximum ${room.maxGuests} guests`, null, 400)
@@ -81,6 +88,30 @@ export const createBooking = async (req, res, next) => {
       return res.status(400).json(
         errorResponse('Room is not available for the selected dates', null, 400)
       );
+    }
+
+    // Walk-in: staff/admin book for a guest by email; a new guest gets a customer account
+    // (random password, they can use Forgot Password to sign in later)
+    if (isStaffBooking) {
+      if (!guestEmail?.trim()) {
+        return res.status(400).json(errorResponse('Guest email is required for a walk-in booking', null, 400));
+      }
+      let guestUser = await User.findOne({ email: guestEmail.trim().toLowerCase() });
+      if (guestUser && guestUser.role !== 'customer') {
+        return res.status(400).json(errorResponse('That email belongs to a staff or admin account', null, 400));
+      }
+      if (!guestUser) {
+        if (!guestName?.trim()) {
+          return res.status(400).json(errorResponse('Guest name is required for a new guest', null, 400));
+        }
+        guestUser = await User.create({
+          name: guestName.trim(),
+          email: guestEmail.trim().toLowerCase(),
+          password: crypto.randomBytes(16).toString('hex'),
+          role: 'customer',
+        });
+      }
+      userId = guestUser._id.toString();
     }
 
     // Calculate total nights and amount
@@ -99,8 +130,10 @@ export const createBooking = async (req, res, next) => {
       checkOutDate: checkOut,
       totalNights,
       totalAmount,
+      numberOfGuests: Number(numberOfGuests) || 1,
+      taxRate: (await Settings.getSettings()).defaultTaxRate || 0,
       status: initialStatus,
-      createdBy: userId,
+      createdBy: req.user.id,
     });
 
     // Populate room and guest details
@@ -135,7 +168,7 @@ export const createBooking = async (req, res, next) => {
 export const updateBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { roomId, checkInDate, checkOutDate } = req.body;
+    const { roomId, checkInDate, checkOutDate, numberOfGuests } = req.body;
     const userId = req.user.id;
 
     const booking = await Booking.findById(id);
@@ -152,11 +185,19 @@ export const updateBooking = async (req, res, next) => {
       );
     }
 
-    // Can only update if status is pending or approved (not checked_in or checked_out)
-    if (['checked_in', 'checked_out'].includes(booking.status)) {
+    // Can only update if status is pending or approved
+    if (!['pending', 'approved'].includes(booking.status)) {
       return res.status(400).json(
-        errorResponse('Cannot update booking that is already checked in or checked out', null, 400)
+        errorResponse(`Cannot change a booking that is ${booking.status.replace('_', ' ')}`, null, 400)
       );
+    }
+
+    if (checkInDate) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (new Date(checkInDate) < today) {
+        return res.status(400).json(errorResponse('Check-in date cannot be in the past', null, 400));
+      }
     }
 
     let room = booking.room;
@@ -220,6 +261,21 @@ export const updateBooking = async (req, res, next) => {
     const roomData = await Room.findById(room);
     booking.totalAmount = roomData.pricePerNight * booking.totalNights;
 
+    if (numberOfGuests !== undefined) {
+      const guests = Number(numberOfGuests);
+      if (!Number.isInteger(guests) || guests < 1 || guests > roomData.maxGuests) {
+        return res.status(400).json(
+          errorResponse(`Number of guests must be between 1 and ${roomData.maxGuests}`, null, 400)
+        );
+      }
+      booking.numberOfGuests = guests;
+    }
+
+    // A customer's change needs staff approval again
+    if (req.user.role === 'customer') {
+      booking.status = 'pending';
+    }
+
     await booking.save();
 
     // Populate details
@@ -275,6 +331,12 @@ export const cancelBooking = async (req, res, next) => {
     if (!isStaffOrAdmin && booking.status === 'checked_in') {
       return res.status(400).json(
         errorResponse('Cannot cancel booking that is already checked in', null, 400)
+      );
+    }
+
+    if (['cancelled', 'checked_out'].includes(booking.status)) {
+      return res.status(400).json(
+        errorResponse(`Booking is already ${booking.status.replace('_', ' ')}`, null, 400)
       );
     }
 
@@ -567,6 +629,9 @@ export const checkInGuest = async (req, res, next) => {
     booking.status = 'checked_in';
     await booking.save();
 
+    // Room is now occupied ('booked'); check-out sets it back to available
+    await Room.updateOne({ _id: booking.room._id, status: 'available' }, { status: 'booked' });
+
     // Generate stay card
     const stayCard = {
       bookingId: booking._id,
@@ -635,45 +700,13 @@ export const checkOutGuest = async (req, res, next) => {
       status: 'paid',
     }).then(payments => payments.reduce((sum, p) => sum + p.amount, 0));
 
-    // Auto-generate invoice if not already generated
+    // Invoice number comes from the first payment; until one exists, show a fresh one
+    // (the old code stored a placeholder payment with method 'pending', which the Payment model rejects)
     const existingPayment = await Payment.findOne({ booking: booking._id });
-    let invoiceNumber = existingPayment?.invoiceNumber;
-    
-    if (!invoiceNumber) {
-      invoiceNumber = generateInvoiceNumber();
-      // Create a pending payment record to track the invoice
-      // Staff will mark it as paid when payment is received
-      await Payment.create({
-        booking: booking._id,
-        amount: billingDetails.totalCost,
-        paymentMethod: 'pending', // Will be updated when payment is recorded
-        status: 'pending',
-        invoiceNumber,
-      });
-    }
+    const invoiceNumber = existingPayment?.invoiceNumber || generateInvoiceNumber();
 
-    // Check if room can be marked as available
-    // Only mark as available if there are no overlapping bookings
-    const roomId = booking.room._id;
-    const hasOverlappingBookings = await Booking.findOne({
-      room: roomId,
-      status: { $nin: ['cancelled', 'checked_out'] },
-      $or: [
-        {
-          checkInDate: { $lte: booking.checkOutDate },
-          checkOutDate: { $gt: booking.checkOutDate },
-        },
-      ],
-    });
-
-    // Update room status if no overlapping bookings
-    if (!hasOverlappingBookings) {
-      const room = await Room.findById(roomId);
-      if (room && room.status === 'booked') {
-        room.status = 'available';
-        await room.save();
-      }
-    }
+    // Guest has left, so the room is free again (unless an admin put it in maintenance)
+    await Room.updateOne({ _id: booking.room._id, status: 'booked' }, { status: 'available' });
 
     // Populate booking details for response
     await booking.populate('room', 'code type pricePerNight amenities maxGuests');

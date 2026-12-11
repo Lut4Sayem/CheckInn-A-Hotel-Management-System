@@ -231,7 +231,7 @@ const AdminRoomsPage = () => {
               <FormField label="Status *">
                 <select name="status" value={formData.status} onChange={handleInputChange} required className="ci-input">
                   <option value="available">Available</option>
-                  <option value="booked">Booked</option>
+                  <option value="booked">Occupied</option>
                   <option value="maintenance">Maintenance</option>
                 </select>
               </FormField>

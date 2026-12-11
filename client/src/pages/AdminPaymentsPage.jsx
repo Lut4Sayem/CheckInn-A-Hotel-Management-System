@@ -6,12 +6,14 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import PageShell, { Pager, StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
 
 const AdminPaymentsPage = () => {
   const { user } = useAuth();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [payments, setPayments] = useState([]);
   const [summary, setSummary] = useState({
     totalAmount: 0,
@@ -34,7 +36,10 @@ const AdminPaymentsPage = () => {
     if (user?.role === 'admin') {
       fetchPayments();
     }
-  }, [user, filters]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchPayments = async () => {
     try {
@@ -46,7 +51,9 @@ const AdminPaymentsPage = () => {
       if (filters.startDate) params.append('startDate', filters.startDate);
       if (filters.endDate) params.append('endDate', filters.endDate);
 
+      params.append('page', page);
       const response = await api.get(`/admin/payments?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       setPayments(response.data.data.payments || []);
       setSummary(response.data.data.summary || summary);
       setError('');
@@ -163,6 +170,7 @@ const AdminPaymentsPage = () => {
           </table>
         </div>
       )}
+      <Pager pagination={pagination} onPage={setPage} />
     </PageShell>
   );
 };

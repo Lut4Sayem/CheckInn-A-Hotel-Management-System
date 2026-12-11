@@ -49,6 +49,23 @@ const Home = () => {
   const [rooms, setRooms] = useState([]);
   const [slide, setSlide] = useState(0);
   const [filter, setFilter] = useState('all');
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterMessage, setNewsletterMessage] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    setSubscribing(true);
+    try {
+      const response = await api.post('/newsletter', { email: newsletterEmail });
+      setNewsletterMessage(response.data.message);
+      setNewsletterEmail('');
+    } catch (err) {
+      setNewsletterMessage(err.response?.data?.message || 'Could not subscribe right now. Please try again.');
+    } finally {
+      setSubscribing(false);
+    }
+  };
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
@@ -280,11 +297,11 @@ const Home = () => {
           <div>
             <h3 className="font-headline text-title-sm uppercase mb-4">Newsletter</h3>
             <p className="text-body-sm text-on-charcoal/80 mb-4">Subscribe to receive seasonal offers and dining invitations.</p>
-            {/* shortcut: no newsletter API exists yet, so the form only blocks the page reload */}
-            <form className="flex" onSubmit={(e) => e.preventDefault()}>
-              <input type="email" placeholder="Your email address" className="w-full rounded-l border-0 bg-surface px-3 py-2 text-body-sm text-on-surface focus:ring-0" />
-              <button type="submit" className="bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-4 py-2 rounded-r transition-colors">Send</button>
+            <form className="flex" onSubmit={handleSubscribe}>
+              <input type="email" required value={newsletterEmail} onChange={(e) => setNewsletterEmail(e.target.value)} placeholder="Your email address" aria-label="Email for newsletter" className="w-full rounded-l border-0 bg-surface px-3 py-2 text-body-sm text-on-surface focus:ring-0" />
+              <button type="submit" disabled={subscribing} className="bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-4 py-2 rounded-r transition-colors disabled:opacity-60">{subscribing ? '...' : 'Send'}</button>
             </form>
+            {newsletterMessage && <p role="status" className="text-body-sm text-on-charcoal/80 mt-2">{newsletterMessage}</p>}
           </div>
         </div>
         <div className="relative z-10 border-t border-on-charcoal/10 py-5 text-center text-body-sm text-on-charcoal/60">

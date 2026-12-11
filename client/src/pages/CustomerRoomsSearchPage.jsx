@@ -5,8 +5,9 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import Loader from '../components/Loader';
-import formatCurrency from '../utils/formatCurrency';
+import formatCurrency, { hotelSettings } from '../utils/formatCurrency';
 import { getRoomImage } from '../utils/roomImages';
 import PageShell, { StatusChip } from '../components/PageShell';
 
@@ -18,6 +19,10 @@ const CustomerRoomsSearchPage = () => {
   const [bookingRoomId, setBookingRoomId] = useState(null);
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [guests, setGuests] = useState(1);
+  const { user } = useAuth();
+  // Staff and admin use this page for walk-in bookings on behalf of a guest
+  const isWalkIn = user?.role !== 'customer';
+  const [walkInGuest, setWalkInGuest] = useState({ guestName: '', guestEmail: '' });
   const [filters, setFilters] = useState({
     type: '',
     minPrice: '',
@@ -120,11 +125,15 @@ const CustomerRoomsSearchPage = () => {
         checkInDate: filters.checkInDate,
         checkOutDate: filters.checkOutDate,
         numberOfGuests: guests,
+        ...(isWalkIn ? walkInGuest : {}),
       });
 
       setSuccessMessage(
-        'Booking request submitted! You can view it under My Bookings.'
+        isWalkIn
+          ? `Walk-in booking confirmed for ${walkInGuest.guestEmail}. It is already approved and shows under Bookings.`
+          : 'Booking request submitted! You can view it under My Bookings.'
       );
+      if (isWalkIn) setWalkInGuest({ guestName: '', guestEmail: '' });
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create booking');
     } finally {
@@ -150,7 +159,7 @@ const CustomerRoomsSearchPage = () => {
   );
 
   return (
-    <PageShell title="Find your perfect room" image="/images/double-room.jpg">
+    <PageShell title={isWalkIn ? 'Walk-in booking' : 'Find your perfect room'} image="/images/double-room.jpg">
       <form onSubmit={handleSearch} className="bg-surface border border-outline rounded shadow-md p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
         {field('Check-In', <input type="date" name="checkInDate" value={filters.checkInDate} onChange={handleFilterChange} min={today} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
         {field('Check-Out', <input type="date" name="checkOutDate" value={filters.checkOutDate} onChange={handleFilterChange} min={filters.checkInDate || today} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
@@ -162,8 +171,8 @@ const CustomerRoomsSearchPage = () => {
             <option value="suite">Suite</option>
           </select>
         ))}
-        {field('Min Price (৳)', <input type="number" name="minPrice" value={filters.minPrice} onChange={handleFilterChange} min="0" placeholder="0" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary tabular-nums" />)}
-        {field('Max Price (৳)', <input type="number" name="maxPrice" value={filters.maxPrice} onChange={handleFilterChange} min="0" placeholder="No limit" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary tabular-nums" />)}
+        {field(`Min Price (${hotelSettings.currencySymbol})`, <input type="number" name="minPrice" value={filters.minPrice} onChange={handleFilterChange} min="0" placeholder="0" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary tabular-nums" />)}
+        {field(`Max Price (${hotelSettings.currencySymbol})`, <input type="number" name="maxPrice" value={filters.maxPrice} onChange={handleFilterChange} min="0" placeholder="No limit" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary tabular-nums" />)}
         <button type="submit" className="ci-btn-sm py-2.5">Filter Rooms</button>
         <div className="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center gap-3 pt-3 border-t border-outline">
           <span className="ci-label text-on-surface-muted">Amenities:</span>
@@ -250,23 +259,38 @@ const CustomerRoomsSearchPage = () => {
               ))}
             </select>
           ))}
+          {isWalkIn && (
+            <div className="space-y-4 border-t border-outline pt-4">
+              <p className="ci-label text-primary">Walk-in guest</p>
+              {field('Guest Email', <input type="email" value={walkInGuest.guestEmail} onChange={(e) => setWalkInGuest({ ...walkInGuest, guestEmail: e.target.value })} placeholder="guest@example.com" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
+              {field('Guest Name (new guests)', <input type="text" value={walkInGuest.guestName} onChange={(e) => setWalkInGuest({ ...walkInGuest, guestName: e.target.value })} placeholder="Full name" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
+              <p className="text-body-sm text-on-surface-muted">An existing guest is found by email. A new guest gets an account and can set a password with Forgot Password.</p>
+            </div>
+          )}
           <div className="bg-surface-subtle rounded p-4 space-y-2 border border-outline">
             <div className="flex items-center justify-between text-body-sm text-on-surface-muted">
               <span>{nights} {nights === 1 ? 'night' : 'nights'} × {formatCurrency(selectedRoom?.pricePerNight || 0)}</span>
               <span className="tabular-nums text-on-surface">{formatCurrency(nights * (selectedRoom?.pricePerNight || 0))}</span>
             </div>
+            {hotelSettings.defaultTaxRate > 0 && (
+              <div className="flex items-center justify-between text-body-sm text-on-surface-muted">
+                <span>Tax ({hotelSettings.defaultTaxRate}%)</span>
+                <span className="tabular-nums text-on-surface">{formatCurrency(Math.round(nights * (selectedRoom?.pricePerNight || 0) * hotelSettings.defaultTaxRate) / 100)}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between pt-2 border-t border-outline">
               <span className="font-headline text-title-sm uppercase">Estimated Total</span>
-              <span className="font-headline text-headline-md text-primary tabular-nums">{formatCurrency(nights * (selectedRoom?.pricePerNight || 0))}</span>
+              <span className="font-headline text-headline-md text-primary tabular-nums">{formatCurrency(nights * (selectedRoom?.pricePerNight || 0) * (1 + hotelSettings.defaultTaxRate / 100))}</span>
             </div>
+            <p className="text-body-sm text-on-surface-muted">Check-in from {hotelSettings.defaultCheckInTime} • Check-out by {hotelSettings.defaultCheckOutTime}</p>
           </div>
           <button
             type="button"
             onClick={() => handleBookRoom(selectedRoom._id || selectedRoom.id)}
-            disabled={!selectedRoom || !!bookingRoomId}
+            disabled={!selectedRoom || !!bookingRoomId || (isWalkIn && !walkInGuest.guestEmail.trim())}
             className="ci-btn w-full"
           >
-            {bookingRoomId ? 'Booking...' : 'Confirm Booking'}
+            {bookingRoomId ? 'Booking...' : isWalkIn ? 'Book for Guest' : 'Confirm Booking'}
           </button>
         </aside>
       </div>

@@ -7,13 +7,16 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
-import PageShell, { StatusChip, FormField, Modal, InfoRow } from '../components/PageShell';
+import { Link } from 'react-router-dom';
+import PageShell, { Pager, StatusChip, FormField, Modal, InfoRow } from '../components/PageShell';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
 
 const AdminBookingsPage = () => {
   const { user } = useAuth();
   const { showNotification } = useNotification();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,7 +32,10 @@ const AdminBookingsPage = () => {
     if (user && ['admin', 'staff'].includes(user.role)) {
       fetchBookings();
     }
-  }, [user, filters]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchBookings = async () => {
     try {
@@ -40,7 +46,9 @@ const AdminBookingsPage = () => {
       if (filters.checkOutDate) params.append('checkOutDate', filters.checkOutDate);
       if (filters.roomId) params.append('roomId', filters.roomId);
 
+      params.append('page', page);
       const response = await api.get(`/bookings?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       setBookings(response.data.data.bookings || []);
       setError('');
     } catch (err) {
@@ -80,6 +88,12 @@ const AdminBookingsPage = () => {
 
   return (
     <PageShell title="Bookings Management" image="/images/double-room.jpg">
+      <div className="flex justify-end">
+        <Link to="/customer/rooms" className="ci-btn-sm">
+          <span className="material-symbols-outlined">person_add</span>
+          New Walk-in Booking
+        </Link>
+      </div>
       <section className="ci-card shadow-md p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
         <FormField label="Status">
           <select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })} className="ci-input">
@@ -144,6 +158,7 @@ const AdminBookingsPage = () => {
           </table>
         </div>
       )}
+      <Pager pagination={pagination} onPage={setPage} />
 
       {selectedBooking && (
         <Modal title="Booking Details" onClose={() => setSelectedBooking(null)}>
@@ -152,6 +167,7 @@ const AdminBookingsPage = () => {
           <InfoRow label="Check-in">{formatDate(selectedBooking.checkInDate)}</InfoRow>
           <InfoRow label="Check-out">{formatDate(selectedBooking.checkOutDate)}</InfoRow>
           <InfoRow label="Total Nights">{selectedBooking.totalNights}</InfoRow>
+          <InfoRow label="Guests">{selectedBooking.numberOfGuests || 1}</InfoRow>
           <InfoRow label="Total Amount"><span className="font-headline text-primary">{formatCurrency(selectedBooking.totalAmount || 0)}</span></InfoRow>
           <InfoRow label="Status"><StatusChip status={selectedBooking.status} /></InfoRow>
           <InfoRow label="Created">{formatDate(selectedBooking.createdAt)}</InfoRow>

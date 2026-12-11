@@ -6,12 +6,15 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { Link } from 'react-router-dom';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import PageShell, { Pager, StatusChip, FormField, EmptyState } from '../components/PageShell';
 
 const StaffBookingsDashboard = () => {
   const { user } = useAuth();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,7 +30,10 @@ const StaffBookingsDashboard = () => {
     if (user && ['staff', 'admin'].includes(user.role)) {
       fetchBookings();
     }
-  }, [user]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchBookings = async () => {
     try {
@@ -39,7 +45,9 @@ const StaffBookingsDashboard = () => {
       if (filters.roomId) params.append('roomId', filters.roomId);
       if (filters.guestId) params.append('guestId', filters.guestId);
 
+      params.append('page', page);
       const response = await api.get(`/bookings?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       setBookings(response.data.data.bookings || []);
       setError('');
     } catch (err) {
@@ -48,12 +56,6 @@ const StaffBookingsDashboard = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (user && ['staff', 'admin'].includes(user.role)) {
-      fetchBookings();
-    }
-  }, [filters]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
@@ -114,6 +116,12 @@ const StaffBookingsDashboard = () => {
 
   return (
     <PageShell title="Bookings Management" image="/images/double-room.jpg">
+      <div className="flex justify-end">
+        <Link to="/customer/rooms" className="ci-btn-sm">
+          <span className="material-symbols-outlined">person_add</span>
+          New Walk-in Booking
+        </Link>
+      </div>
       <section className="ci-card shadow-md p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
         <FormField label="Status">
           <select name="status" value={filters.status} onChange={handleFilterChange} className="ci-input">
@@ -151,7 +159,7 @@ const StaffBookingsDashboard = () => {
           <table className="w-full">
             <thead>
               <tr>
-                {['Booking ID', 'Guest', 'Room', 'Check-in', 'Check-out', 'Nights', 'Amount', 'Status', 'Actions'].map((h) => <th key={h} className="ci-th">{h}</th>)}
+                {['Booking ID', 'Guest', 'Room', 'Check-in', 'Check-out', 'Nights', 'Guests', 'Amount', 'Status', 'Actions'].map((h) => <th key={h} className="ci-th">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -171,6 +179,7 @@ const StaffBookingsDashboard = () => {
                     <td className="ci-td whitespace-nowrap">{formatDate(booking.checkInDate)}</td>
                     <td className="ci-td whitespace-nowrap">{formatDate(booking.checkOutDate)}</td>
                     <td className="ci-td text-center">{booking.totalNights}</td>
+                    <td className="ci-td text-center">{booking.numberOfGuests || 1}</td>
                     <td className="ci-td tabular-nums font-medium">{formatCurrency(booking.totalAmount)}</td>
                     <td className="ci-td"><StatusChip status={booking.status} /></td>
                     <td className="ci-td">
@@ -190,6 +199,7 @@ const StaffBookingsDashboard = () => {
           </table>
         </div>
       )}
+      <Pager pagination={pagination} onPage={setPage} />
     </PageShell>
   );
 };

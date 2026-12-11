@@ -5,7 +5,7 @@
 
 import express from 'express';
 import { protect } from '../middleware/auth.js';
-import { getMe } from '../controllers/authController.js';
+import { getMe, updateMe, changePassword } from '../controllers/authController.js';
 
 const router = express.Router();
 
@@ -15,6 +15,8 @@ const router = express.Router();
  * @access Private
  */
 router.get('/me', protect, getMe);
+router.patch('/me', protect, updateMe);
+router.patch('/me/password', protect, changePassword);
 
 export default router;
 

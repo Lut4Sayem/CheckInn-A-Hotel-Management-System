@@ -33,7 +33,7 @@ const CustomerPaymentsPage = () => {
 
   const fetchBookings = async () => {
     try {
-      const response = await api.get('/bookings/my-bookings');
+      const response = await api.get('/bookings/my-bookings?limit=100');
       setBookings(response.data.data.bookings || []);
     } catch (err) {
       console.error('Failed to fetch bookings:', err);

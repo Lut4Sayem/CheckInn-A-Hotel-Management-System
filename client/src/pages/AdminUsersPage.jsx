@@ -7,12 +7,15 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
-import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import PageShell, { Pager, StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
+import UserEditDelete from '../components/UserEditDelete';
 
 const AdminUsersPage = () => {
   const { user } = useAuth();
   const { showNotification } = useNotification();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,7 +28,10 @@ const AdminUsersPage = () => {
     if (user?.role === 'admin') {
       fetchUsers();
     }
-  }, [user, filters]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchUsers = async () => {
     try {
@@ -34,7 +40,9 @@ const AdminUsersPage = () => {
       if (filters.role) params.append('role', filters.role);
       if (filters.isActive !== '') params.append('isActive', filters.isActive);
 
+      params.append('page', page);
       const response = await api.get(`/admin/users?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       // Handle response structure: response.data.data.users
       const usersData = response.data?.data?.users || response.data?.users || [];
       setUsers(usersData);
@@ -130,7 +138,7 @@ const AdminUsersPage = () => {
                       </td>
                       <td className="ci-td text-on-surface-muted">{userItem.email}</td>
                       <td className="ci-td">
-                        <select value={userItem.role} onChange={(e) => handleRoleChange(id, e.target.value)} disabled={isSelf} className="rounded border border-outline-strong bg-surface px-2.5 py-1.5 text-body-sm focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60">
+                        <select value={userItem.role} onChange={(e) => handleRoleChange(id, e.target.value)} disabled={isSelf} className="rounded border border-outline-strong bg-surface pl-2.5 pr-8 py-1.5 text-body-sm focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60">
                           <option value="admin">Admin</option>
                           <option value="staff">Staff</option>
                           <option value="customer">Customer</option>
@@ -139,9 +147,12 @@ const AdminUsersPage = () => {
                       <td className="ci-td"><StatusChip status={userItem.isActive ? 'active' : 'inactive'} /></td>
                       <td className="ci-td text-body-sm whitespace-nowrap">{formatDate(userItem.createdAt)}</td>
                       <td className="ci-td">
-                        <button className={userItem.isActive ? 'ci-btn-ghost' : 'ci-btn-sm'} onClick={() => handleStatusChange(id, userItem.isActive)} disabled={isSelf}>
-                          {userItem.isActive ? 'Deactivate' : 'Activate'}
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          <button className={userItem.isActive ? 'ci-btn-ghost' : 'ci-btn-sm'} onClick={() => handleStatusChange(id, userItem.isActive)} disabled={isSelf}>
+                            {userItem.isActive ? 'Deactivate' : 'Activate'}
+                          </button>
+                          <UserEditDelete person={userItem} isSelf={isSelf} onChanged={fetchUsers} />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -151,6 +162,7 @@ const AdminUsersPage = () => {
           </table>
         </div>
       )}
+      <Pager pagination={pagination} onPage={setPage} />
     </PageShell>
   );
 };

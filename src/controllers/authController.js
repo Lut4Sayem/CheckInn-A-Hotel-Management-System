@@ -25,7 +25,7 @@ import { sendPasswordResetToken } from '../utils/emailService.js';
  */
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
 
     // Validation
     if (!name || !email || !password) {
@@ -42,26 +42,13 @@ export const register = async (req, res, next) => {
       );
     }
 
-    // Restrict registration to customer and staff only (admin cannot be registered via public endpoint)
-    if (role && role === 'admin') {
-      return res.status(400).json(
-        errorResponse('Admin role cannot be registered via public registration', null, 400)
-      );
-    }
-
-    // Validate role if provided
-    if (role && !['staff', 'customer'].includes(role)) {
-      return res.status(400).json(
-        errorResponse('Invalid role. Must be staff or customer', null, 400)
-      );
-    }
 
     // Create user (default to customer if no role provided)
     const user = await User.create({
       name,
       email: email.toLowerCase(),
       password,
-      role: role || 'customer',
+      role: 'customer', // staff accounts are created by an admin
     });
 
     // Generate tokens
@@ -275,7 +262,12 @@ export const requestPasswordReset = async (req, res, next) => {
     await user.save({ validateBeforeSave: false });
 
     // Send reset token via email (dummy service - logs to console)
-    sendPasswordResetToken(user.email, resetToken, 'reset');
+    try {
+      await sendPasswordResetToken(user.email, resetToken, 'reset');
+    } catch (emailError) {
+      // Email not configured or SMTP down: keep the API up; the token is logged in development
+      console.error('Password reset email failed:', emailError.message);
+    }
 
     res.status(200).json(
       successResponse('If the email exists, a password reset link has been sent', null, 200)
@@ -363,3 +355,66 @@ export const getMe = async (req, res, next) => {
   }
 };
 
+
+const publicUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isActive: user.isActive,
+  createdAt: user.createdAt,
+});
+
+/**
+ * Update the logged-in user's name and email
+ */
+export const updateMe = async (req, res, next) => {
+  try {
+    const { name, email } = req.body;
+    if (!name?.trim() || !email?.trim()) {
+      return res.status(400).json(errorResponse('Name and email are required', null, 400));
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const taken = await User.findOne({ email: normalizedEmail, _id: { $ne: req.user.id } });
+    if (taken) {
+      return res.status(400).json(errorResponse('Another account already uses this email', null, 400));
+    }
+
+    const user = await User.findById(req.user.id);
+    user.name = name.trim();
+    user.email = normalizedEmail;
+    await user.save();
+
+    res.status(200).json(successResponse('Profile updated', { user: publicUser(user) }, 200));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Change the logged-in user's password (needs the current one)
+ */
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json(errorResponse('Current and new password are required', null, 400));
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json(errorResponse('New password must be at least 6 characters', null, 400));
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+    if (!(await user.comparePassword(currentPassword))) {
+      return res.status(400).json(errorResponse('Current password is incorrect', null, 400));
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.status(200).json(successResponse('Password changed', null, 200));
+  } catch (error) {
+    next(error);
+  }
+};

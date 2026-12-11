@@ -7,12 +7,14 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
-import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import PageShell, { Pager, StatusChip, FormField, EmptyState } from '../components/PageShell';
 import Loader from '../components/Loader';
 
 const AdminFeedbackManagement = () => {
   const { user } = useAuth();
   const { showNotification } = useNotification();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [feedbacks, setFeedbacks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,7 +31,10 @@ const AdminFeedbackManagement = () => {
     if (user && ['staff', 'admin'].includes(user.role)) {
       fetchFeedbacks();
     }
-  }, [user, filters]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchFeedbacks = async () => {
     try {
@@ -40,7 +45,9 @@ const AdminFeedbackManagement = () => {
       if (filters.startDate) params.append('startDate', filters.startDate);
       if (filters.endDate) params.append('endDate', filters.endDate);
 
+      params.append('page', page);
       const response = await api.get(`/feedback?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       setFeedbacks(response.data.data.feedbacks || []);
       setError('');
     } catch (err) {
@@ -158,7 +165,15 @@ const AdminFeedbackManagement = () => {
                 )}
                 {feedback.comment && <p className="text-body-md">{feedback.comment}</p>}
 
-                {feedback.responseFromStaff ? (
+                {respondingTo === id ? (
+                  <div className="space-y-3">
+                    <textarea value={responseText} onChange={(e) => setResponseText(e.target.value)} placeholder="Write your response..." rows="3" maxLength={1000} className="ci-input" />
+                    <div className="flex gap-3">
+                      <button className="ci-btn-sm" onClick={() => handleRespond(id)}>Submit Response</button>
+                      <button className="ci-btn-ghost" onClick={() => { setRespondingTo(null); setResponseText(''); }}>Cancel</button>
+                    </div>
+                  </div>
+                ) : feedback.responseFromStaff ? (
                   <div className="border-l-4 border-primary bg-surface-subtle rounded p-4 space-y-2">
                     <p className="ci-label text-primary">Your Response</p>
                     <p className="text-body-sm">{feedback.responseFromStaff}</p>
@@ -172,14 +187,6 @@ const AdminFeedbackManagement = () => {
                       Edit Response
                     </button>
                   </div>
-                ) : respondingTo === id ? (
-                  <div className="space-y-3">
-                    <textarea value={responseText} onChange={(e) => setResponseText(e.target.value)} placeholder="Write your response..." rows="3" maxLength={1000} className="ci-input" />
-                    <div className="flex gap-3">
-                      <button className="ci-btn-sm" onClick={() => handleRespond(id)}>Submit Response</button>
-                      <button className="ci-btn-ghost" onClick={() => { setRespondingTo(null); setResponseText(''); }}>Cancel</button>
-                    </div>
-                  </div>
                 ) : (
                   <button className="ci-btn-ghost" onClick={() => { setRespondingTo(id); setResponseText(''); }}>
                     <span className="material-symbols-outlined">reply</span>
@@ -191,6 +198,7 @@ const AdminFeedbackManagement = () => {
           })}
         </div>
       )}
+      <Pager pagination={pagination} onPage={setPage} />
     </PageShell>
   );
 };

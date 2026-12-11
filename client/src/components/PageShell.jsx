@@ -86,7 +86,7 @@ const STATUS_CHIP = {
 
 export const StatusChip = ({ status }) => (
   <span className={`ci-chip ${STATUS_CHIP[status] || 'bg-surface-subtle text-on-surface-muted'}`}>
-    {String(status || '').replace('_', ' ')}
+    {status === 'booked' ? 'occupied' : String(status || '').replace('_', ' ')}
   </span>
 );
 
@@ -110,11 +110,11 @@ const PageShell = ({ title, image = '/images/hero-dusk-resort.jpg', children }) 
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <Logo />
             <div className="flex items-center gap-4">
-              <span className="hidden sm:inline-flex items-center gap-2 text-body-sm text-on-charcoal">
+              <Link to="/profile" title="My profile" className="inline-flex items-center gap-2 text-body-sm text-on-charcoal hover:text-white">
                 <span className="material-symbols-outlined">account_circle</span>
-                <span>{user?.name}</span>
-                <span className="text-on-charcoal/60 capitalize">({user?.role})</span>
-              </span>
+                <span className="hidden sm:inline">{user?.name}</span>
+                <span className="hidden sm:inline text-on-charcoal/60 capitalize">({user?.role})</span>
+              </Link>
               <button onClick={handleLogout} className="inline-flex items-center gap-1.5 bg-surface text-on-surface px-4 py-1.5 rounded-full font-label text-label-sm uppercase hover:bg-surface-subtle transition-colors">
                 <span className="material-symbols-outlined">logout</span>
                 <span>Log out</span>
@@ -196,3 +196,18 @@ export const FormField = ({ label, children, className = '' }) => (
 export const EmptyState = ({ children }) => (
   <div className="ci-card p-10 text-center text-on-surface-muted">{children}</div>
 );
+
+/** Prev / next pager for API lists that return { page, pages, total } */
+export const Pager = ({ pagination, onPage }) => {
+  if (!pagination || pagination.pages <= 1) return null;
+  const { page, pages, total } = pagination;
+  return (
+    <div className="flex items-center justify-between gap-4 pt-4 text-body-sm text-on-surface-muted">
+      <span>Page {page} of {pages} • {total} total</span>
+      <div className="flex gap-2">
+        <button type="button" className="ci-btn-ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+        <button type="button" className="ci-btn-ghost" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+      </div>
+    </div>
+  );
+};

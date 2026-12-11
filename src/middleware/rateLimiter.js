@@ -5,9 +5,6 @@
 
 import { errorResponse } from '../utils/ApiResponse.js';
 
-// In-memory store for rate limiting (use Redis in production)
-const requestStore = new Map();
-
 /**
  * Simple rate limiter middleware
  * @param {Object} options - Rate limit options
@@ -16,8 +13,11 @@ const requestStore = new Map();
  * @returns {Function} Express middleware function
  */
 export const rateLimiter = (options = {}) => {
-  const windowMs = options.windowMs || 1 * 60 * 10000000000000000000000000000000000000000000000000000000000000000000;
-  const maxRequests = options.maxRequests || 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000;
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  const maxRequests = options.maxRequests || 1000;
+  // One store per limiter, so the auth limiter and the global limiter count separately
+  // shortcut: in-memory, resets on restart and isn't shared between server instances; use Redis if scaled out
+  const requestStore = new Map();
 
   return (req, res, next) => {
     const identifier = req.ip || req.connection.remoteAddress || 'unknown';

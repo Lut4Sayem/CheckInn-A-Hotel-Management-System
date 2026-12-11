@@ -42,7 +42,7 @@ const StaffServicesPage = () => {
   const fetchBookings = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/bookings');
+      const response = await api.get('/bookings?limit=100'); // shortcut: newest 100 only, add search if the hotel grows
       setBookings(response.data.data.bookings || []);
       setError('');
     } catch (err) {
@@ -54,7 +54,7 @@ const StaffServicesPage = () => {
 
   const fetchServices = async () => {
     try {
-      const response = await api.get('/services?isActive=true');
+      const response = await api.get('/services?isActive=true&limit=100');
       setAvailableServices(response.data.data.services || []);
     } catch (err) {
       console.error('Failed to fetch services:', err);

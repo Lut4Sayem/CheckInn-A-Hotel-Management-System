@@ -45,6 +45,18 @@ const bookingSchema = new mongoose.Schema(
         message: 'Check-out date must be after check-in date',
       },
     },
+    // Tax % from admin Settings when the booking was made, so later setting changes don't alter old bills
+    taxRate: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+    numberOfGuests: {
+      type: Number,
+      min: [1, 'At least 1 guest'],
+      default: 1,
+    },
     status: {
       type: String,
       enum: ['pending', 'approved', 'checked_in', 'checked_out', 'cancelled'],

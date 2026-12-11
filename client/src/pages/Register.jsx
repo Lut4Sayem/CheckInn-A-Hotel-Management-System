@@ -14,7 +14,6 @@ const Register = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'customer',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -79,12 +78,6 @@ const Register = () => {
         </Field>
         <Field label="Email" icon="mail">
           <input type="email" id="email" name="email" value={formData.email} onChange={handleChange} required placeholder="you@example.com" className="w-full rounded border border-outline-strong bg-surface pl-10 pr-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />
-        </Field>
-        <Field label="Role" icon="badge">
-          <select id="role" name="role" value={formData.role} onChange={handleChange} className="w-full rounded border border-outline-strong bg-surface pl-10 pr-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
-            <option value="customer">Customer</option>
-            <option value="staff">Staff</option>
-          </select>
         </Field>
         <Field label="Password" icon="lock">
           <input type="password" id="password" name="password" value={formData.password} onChange={handleChange} required placeholder="At least 6 characters" className="w-full rounded border border-outline-strong bg-surface pl-10 pr-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />

@@ -33,6 +33,7 @@ import CustomerFeedbackPage from './pages/CustomerFeedbackPage';
 import NotFound from './pages/NotFound';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import ProfilePage from './pages/ProfilePage';
 
 const App = () => {
   return (
@@ -141,6 +142,15 @@ const App = () => {
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminPaymentsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute allowedRoles={['customer', 'staff', 'admin']}>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />

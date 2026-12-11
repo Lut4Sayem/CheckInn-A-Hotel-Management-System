@@ -48,7 +48,7 @@ export const sendPasswordResetToken = async (email, token, type = "reset") => {
     console.log("=".repeat(60));
   }
 
-  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
+  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
   const from = process.env.EMAIL_FROM || process.env.EMAIL_USER;
 
   // For reset flow, your frontend page will accept token (paste or query param)
