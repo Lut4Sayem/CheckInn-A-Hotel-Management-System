@@ -4,13 +4,11 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import { getRoomImage, getRoomDescription } from '../utils/roomImages';
-import '../styles/Theme.css';
-import './CustomerRoomsSearchPage.css';
+import { getRoomImage } from '../utils/roomImages';
+import PageShell, { StatusChip } from '../components/PageShell';
 
 const CustomerRoomsSearchPage = () => {
   const [rooms, setRooms] = useState([]);
@@ -18,6 +16,8 @@ const CustomerRoomsSearchPage = () => {
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [bookingRoomId, setBookingRoomId] = useState(null);
+  const [selectedRoom, setSelectedRoom] = useState(null);
+  const [guests, setGuests] = useState(1);
   const [filters, setFilters] = useState({
     type: '',
     minPrice: '',
@@ -119,6 +119,7 @@ const CustomerRoomsSearchPage = () => {
         roomId,
         checkInDate: filters.checkInDate,
         checkOutDate: filters.checkOutDate,
+        numberOfGuests: guests,
       });
 
       setSuccessMessage(
@@ -134,201 +135,142 @@ const CustomerRoomsSearchPage = () => {
   // Set minimum date to today
   const today = new Date().toISOString().split('T')[0];
 
+  const nights =
+    filters.checkInDate && filters.checkOutDate
+      ? Math.max(0, Math.round((new Date(filters.checkOutDate) - new Date(filters.checkInDate)) / 86400000))
+      : 0;
+
+  const AMENITY_ICONS = { wifi: 'wifi', breakfast: 'restaurant', 'air conditioning': 'ac_unit', tv: 'tv', 'room service': 'room_service', 'mini bar': 'local_bar', jacuzzi: 'hot_tub', balcony: 'balcony', 'living area': 'weekend' };
+
+  const field = (label, input) => (
+    <label className="flex flex-col gap-1.5">
+      <span className="ci-label">{label}</span>
+      {input}
+    </label>
+  );
+
   return (
-    <div className="app-page">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">search rooms</h1>
-          <p className="page-subtitle">check availability & book a room.</p>
-        </div>
-        <div className="page-actions">
-          <Link className="btn-secondary" to="/customer/dashboard">
-            back to dashboard
-          </Link>
-        </div>
-      </header>
-
-      <section className="page-content">
-        <div className="card">
-          <div className="card-header">Search Filters</div>
-          <div className="card-body">
-        <form onSubmit={handleSearch}>
-          <div className="filters-grid">
-            <div className="form-group">
-              <label>Room Type</label>
-              <select
-                name="type"
-                value={filters.type}
-                onChange={handleFilterChange}
-              >
-                <option value="">All Types</option>
-                <option value="single">Single</option>
-                <option value="double">Double</option>
-                <option value="suite">Suite</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Min Price</label>
-              <input
-                type="number"
-                name="minPrice"
-                value={filters.minPrice}
-                onChange={handleFilterChange}
-                min="0"
-                step="0.01"
-                placeholder="0"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Max Price</label>
-              <input
-                type="number"
-                name="maxPrice"
-                value={filters.maxPrice}
-                onChange={handleFilterChange}
-                min="0"
-                step="0.01"
-                placeholder="No limit"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Amenities (comma-separated)</label>
-              <input
-                type="text"
-                name="amenities"
-                value={filters.amenities}
-                onChange={handleFilterChange}
-                placeholder="e.g., WiFi, TV, AC"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Check-in Date</label>
-              <input
-                type="date"
-                name="checkInDate"
-                value={filters.checkInDate}
-                onChange={handleFilterChange}
-                min={today}
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Check-out Date</label>
-              <input
-                type="date"
-                name="checkOutDate"
-                value={filters.checkOutDate}
-                onChange={handleFilterChange}
-                min={filters.checkInDate || today}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', marginTop: '1rem', flexWrap: 'wrap' }}>
-            <button type="submit" className="btn-primary">
-              Search Rooms
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={checkAvailability}
-              disabled={!filters.checkInDate || !filters.checkOutDate}
-            >
-              Check Availability
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={handleClearFilters}
-            >
-              Clear Filters
-            </button>
-          </div>
-        </form>
+    <PageShell title="Find your perfect room" image="/images/double-room.jpg">
+      <form onSubmit={handleSearch} className="bg-surface border border-outline rounded shadow-md p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+        {field('Check-In', <input type="date" name="checkInDate" value={filters.checkInDate} onChange={handleFilterChange} min={today} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
+        {field('Check-Out', <input type="date" name="checkOutDate" value={filters.checkOutDate} onChange={handleFilterChange} min={filters.checkInDate || today} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
+        {field('Room Type', (
+          <select name="type" value={filters.type} onChange={handleFilterChange} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+            <option value="">All Types</option>
+            <option value="single">Single</option>
+            <option value="double">Double</option>
+            <option value="suite">Suite</option>
+          </select>
+        ))}
+        {field('Min Price (৳)', <input type="number" name="minPrice" value={filters.minPrice} onChange={handleFilterChange} min="0" placeholder="0" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary tabular-nums" />)}
+        {field('Max Price (৳)', <input type="number" name="maxPrice" value={filters.maxPrice} onChange={handleFilterChange} min="0" placeholder="No limit" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary tabular-nums" />)}
+        <button type="submit" className="ci-btn-sm py-2.5">Filter Rooms</button>
+        <div className="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center gap-3 pt-3 border-t border-outline">
+          <span className="ci-label text-on-surface-muted">Amenities:</span>
+          <input type="text" name="amenities" value={filters.amenities} onChange={handleFilterChange} placeholder="e.g. WiFi, TV, Balcony" className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary max-w-xs" />
+          <div className="flex gap-3 ml-auto">
+            <button type="button" onClick={checkAvailability} disabled={!filters.checkInDate || !filters.checkOutDate} className="ci-btn-ghost">Check Availability</button>
+            <button type="button" onClick={handleClearFilters} className="ci-btn-ghost">Clear Filters</button>
           </div>
         </div>
+      </form>
 
-        {error && <div className="error-message">{error}</div>}
-        {successMessage && <div className="success-message">{successMessage}</div>}
+      {error && <div className="ci-error">{error}</div>}
+      {successMessage && <div className="ci-success">{successMessage}</div>}
 
-        {loading ? (
-          <Loader />
-        ) : (
-          <div className="card">
-            <div className="card-header">Available Rooms ({rooms.length})</div>
-            <div className="card-body">
-              {rooms.length === 0 ? (
-                <div className="empty-state">
-                  <p>No rooms found matching your criteria.</p>
-                  <p>Try adjusting your filters or check back later.</p>
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '18px' }}>
-                  {rooms.map((room) => (
-                    <div key={room._id || room.id} className="card">
-                      <div className="card-body">
-                        <div style={{ marginBottom: '12px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <h3 style={{ margin: 0, fontWeight: 900, textTransform: 'uppercase', color: '#0b1b2a' }}>{room.code}</h3>
-                            <span style={{ 
-                              padding: '6px 10px', 
-                              borderRadius: '8px', 
-                              fontSize: '12px', 
-                              fontWeight: 800, 
-                              textTransform: 'capitalize',
-                              background: room.status === 'available' ? 'rgba(39,174,96,0.16)' : room.status === 'booked' ? 'rgba(243,156,18,0.16)' : 'rgba(231,76,60,0.16)',
-                              color: room.status === 'available' ? '#27ae60' : room.status === 'booked' ? '#f39c12' : '#e74c3c'
-                            }}>
-                              {room.status}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-8">
+          <p className="ci-label text-on-surface-muted mb-4">Available Rooms ({rooms.length})</p>
+          {loading ? (
+            <Loader />
+          ) : rooms.length === 0 ? (
+            <div className="ci-card p-10 text-center text-on-surface-muted">
+              <p>No rooms found matching your criteria.</p>
+              <p className="text-body-sm mt-1">Try adjusting your filters or check back later.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {rooms.map((room) => {
+                const id = room._id || room.id;
+                const selected = (selectedRoom?._id || selectedRoom?.id) === id;
+                return (
+                  <article key={id} className={`bg-surface border rounded shadow-md overflow-hidden flex flex-col ${selected ? 'border-primary ring-1 ring-primary' : 'border-outline'}`}>
+                    <img src={getRoomImage(room)} alt={`Room ${room.code}`} className="w-full h-48 object-cover" />
+                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="ci-label text-on-surface-muted">Room {room.code} • {room.type}</span>
+                          <StatusChip status={room.status} />
+                        </div>
+                        <h2 className="font-headline text-headline-md text-on-surface capitalize">{room.type} Room</h2>
+                        <p className="text-body-sm text-on-surface-muted mt-1">Max {room.maxGuests} guests</p>
+                      </div>
+                      {room.amenities?.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 text-on-surface-muted pt-1">
+                          {room.amenities.slice(0, 4).map((a) => (
+                            <span key={a} title={a} className="inline-flex items-center gap-1 text-body-sm">
+                              <span className="material-symbols-outlined">{AMENITY_ICONS[a.toLowerCase()] || 'check_circle'}</span>
+                              {a}
                             </span>
-                          </div>
-                          <div style={{ fontSize: '14px', lineHeight: '1.6' }}>
-                            <p style={{ margin: '4px 0' }}><strong>Type:</strong> {room.type}</p>
-                            <p style={{ margin: '4px 0' }}><strong>Price:</strong> {formatCurrency(room.pricePerNight)}/night</p>
-                            <p style={{ margin: '4px 0' }}><strong>Max Guests:</strong> {room.maxGuests}</p>
-                            {room.amenities && room.amenities.length > 0 && (
-                              <div style={{ marginTop: '8px' }}>
-                                <strong>Free Amenities:</strong>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
-                                  {room.amenities.slice(0, 4).map((amenity, index) => (
-                                    <span key={index} style={{ padding: '4px 8px', borderRadius: '6px', background: 'rgba(212,175,55,0.16)', fontSize: '12px' }}>{amenity}</span>
-                                  ))}
-                                  {room.amenities.length > 4 && (
-                                    <span style={{ padding: '4px 8px', borderRadius: '6px', background: 'rgba(212,175,55,0.16)', fontSize: '12px' }}>+{room.amenities.length - 4} more</span>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </div>
+                          ))}
+                          {room.amenities.length > 4 && <span className="text-body-sm">+{room.amenities.length - 4} more</span>}
                         </div>
-                        <div style={{ marginTop: '12px' }}>
-                          <button
-                            className="btn-primary"
-                            onClick={() => handleBookRoom(room._id || room.id)}
-                            disabled={bookingRoomId === (room._id || room.id) || room.status !== 'available'}
-                            style={{ width: '100%' }}
-                          >
-                            {bookingRoomId === (room._id || room.id)
-                              ? 'Booking...'
-                              : room.status === 'available'
-                              ? 'Book Now'
-                              : 'Not Available'}
-                          </button>
-                        </div>
+                      )}
+                      <div className="flex items-center justify-between pt-3 border-t border-outline">
+                        <span className="font-headline text-headline-md text-on-surface tabular-nums">
+                          {formatCurrency(room.pricePerNight)}<span className="text-body-sm text-on-surface-muted font-normal">/night</span>
+                        </span>
+                        <button type="button" onClick={() => { setSelectedRoom(room); setGuests(1); }} disabled={room.status !== 'available'} className="ci-btn-sm">
+                          {room.status === 'available' ? (selected ? 'Selected' : 'Book') : 'Not Available'}
+                        </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <aside className="lg:col-span-4 bg-surface border border-outline rounded shadow-lg p-6 space-y-5 lg:sticky lg:top-6">
+          <div className="border-b border-outline pb-4">
+            <span className="ci-label text-primary">Booking Summary</span>
+            <h2 className="font-headline text-headline-md text-on-surface mt-1 capitalize">
+              {selectedRoom ? `${selectedRoom.type} Room (${selectedRoom.code})` : 'Select a room'}
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {field('Check-In', <input type="date" name="checkInDate" value={filters.checkInDate} onChange={handleFilterChange} min={today} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
+            {field('Check-Out', <input type="date" name="checkOutDate" value={filters.checkOutDate} onChange={handleFilterChange} min={filters.checkInDate || today} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />)}
+          </div>
+          {field('Guests', (
+            <select value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="w-full rounded border border-outline-strong bg-surface px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+              {Array.from({ length: selectedRoom?.maxGuests || 1 }, (_, i) => (
+                <option key={i + 1} value={i + 1}>{i + 1} {i ? 'Guests' : 'Guest'}</option>
+              ))}
+            </select>
+          ))}
+          <div className="bg-surface-subtle rounded p-4 space-y-2 border border-outline">
+            <div className="flex items-center justify-between text-body-sm text-on-surface-muted">
+              <span>{nights} {nights === 1 ? 'night' : 'nights'} × {formatCurrency(selectedRoom?.pricePerNight || 0)}</span>
+              <span className="tabular-nums text-on-surface">{formatCurrency(nights * (selectedRoom?.pricePerNight || 0))}</span>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-outline">
+              <span className="font-headline text-title-sm uppercase">Estimated Total</span>
+              <span className="font-headline text-headline-md text-primary tabular-nums">{formatCurrency(nights * (selectedRoom?.pricePerNight || 0))}</span>
             </div>
           </div>
-        )}
-      </section>
-    </div>
+          <button
+            type="button"
+            onClick={() => handleBookRoom(selectedRoom._id || selectedRoom.id)}
+            disabled={!selectedRoom || !!bookingRoomId}
+            className="ci-btn w-full"
+          >
+            {bookingRoomId ? 'Booking...' : 'Confirm Booking'}
+          </button>
+        </aside>
+      </div>
+    </PageShell>
   );
 };
 

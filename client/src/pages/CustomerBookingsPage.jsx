@@ -10,7 +10,8 @@ import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import './CustomerBookingsPage.css';
+import PageShell, { StatusChip } from '../components/PageShell';
+import { getRoomImage } from '../utils/roomImages';
 
 const CustomerBookingsPage = () => {
   const { user } = useAuth();
@@ -71,138 +72,87 @@ const CustomerBookingsPage = () => {
     });
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'approved':
-        return '#27ae60';
-      case 'checked_in':
-        return '#3498db';
-      case 'checked_out':
-        return '#95a5a6';
-      case 'pending':
-        return '#f39c12';
-      case 'cancelled':
-        return '#e74c3c';
-      default:
-        return '#7f8c8d';
-    }
-  };
-
   const canCancel = (status) => {
     return ['pending', 'approved'].includes(status);
   };
 
   if (user?.role !== 'customer') {
-    return <div className="customer-only">Customer access required</div>;
+    return <PageShell title="My Bookings"><div className="ci-error">Customer access required</div></PageShell>;
   }
 
-  if (loading && bookings.length === 0) {
-    return <Loader />;
-  }
+
+  const STATUSES = [
+    ['', 'All'],
+    ['pending', 'Pending'],
+    ['approved', 'Approved'],
+    ['checked_in', 'Checked In'],
+    ['checked_out', 'Checked Out'],
+    ['cancelled', 'Cancelled'],
+  ];
 
   return (
-    <div className="customer-bookings-page">
-      <div className="page-header">
-        <h1>My Bookings</h1>
-        <Link to="/customer/rooms" className="btn-primary">
-          Make New Booking
-        </Link>
-      </div>
-
-      <div className="filters-section">
-        <div className="form-group">
-          <label>Filter by Status</label>
-          <select
-            value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-          >
-            <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="checked_in">Checked In</option>
-            <option value="checked_out">Checked Out</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+    <PageShell title="My Bookings" image="/images/lobby-concierge.jpg">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-2">
+          {STATUSES.map(([value, label]) => (
+            <button
+              key={label}
+              onClick={() => setFilters({ status: value })}
+              className={`px-4 py-2 rounded-full font-label text-label-sm uppercase border transition-colors ${filters.status === value ? 'bg-primary border-primary text-on-primary' : 'bg-surface border-outline-strong text-on-surface hover:border-primary hover:text-primary'}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <button
-          className="btn-clear"
-          onClick={() => setFilters({ status: '' })}
-        >
-          Clear Filter
-        </button>
+        <Link to="/customer/rooms" className="ci-btn-sm">Make New Booking</Link>
       </div>
 
-      {error && <div className="error-message">{error}</div>}
+      {error && <div className="ci-error">{error}</div>}
 
-      <div className="bookings-grid">
-        {bookings.length === 0 ? (
-          <div className="empty-state">
-            <p>No bookings found.</p>
-            <Link to="/customer/rooms" className="btn-primary">
-              Browse Available Rooms
-            </Link>
-          </div>
-        ) : (
-          bookings.map((booking) => (
-            <div key={booking._id || booking.id} className="booking-card">
-              <div className="booking-header">
-                <div className="booking-id">
-                  Booking #{String(booking._id || booking.id).slice(-8)}
+      {loading && bookings.length === 0 ? (
+        <Loader />
+      ) : bookings.length === 0 ? (
+        <div className="ci-card p-10 text-center">
+          <p className="text-on-surface-muted mb-4">No bookings found.</p>
+          <Link to="/customer/rooms" className="ci-btn-sm">Browse Available Rooms</Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {bookings.map((booking) => (
+            <article key={booking._id || booking.id} className="ci-card shadow-md overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
+              <img src={getRoomImage(booking.room || {})} alt="" className="md:col-span-3 w-full h-44 md:h-full object-cover" />
+              <div className="md:col-span-9 p-5 grid grid-cols-2 lg:grid-cols-5 gap-4 items-center">
+                <div className="col-span-2 lg:col-span-1">
+                  <p className="ci-label text-on-surface-muted">Booking #{String(booking._id || booking.id).slice(-8)}</p>
+                  <h3 className="font-headline text-title-sm uppercase mt-1">Room {booking.room?.code || 'N/A'}</h3>
+                  <p className="text-body-sm text-on-surface-muted capitalize">{booking.room?.type || 'N/A'}</p>
                 </div>
-                <span
-                  className="status-badge"
-                  style={{ backgroundColor: getStatusColor(booking.status) }}
-                >
-                  {booking.status.replace('_', ' ').toUpperCase()}
-                </span>
-              </div>
-
-              <div className="booking-details">
-                <div className="detail-row">
-                  <span className="detail-label">Room:</span>
-                  <span className="detail-value">
-                    {booking.room?.code || 'N/A'} ({booking.room?.type || 'N/A'})
-                  </span>
+                <div>
+                  <p className="ci-label text-on-surface-muted">Check-in</p>
+                  <p className="text-body-md tabular-nums mt-0.5">{formatDate(booking.checkInDate)}</p>
                 </div>
-                <div className="detail-row">
-                  <span className="detail-label">Check-in:</span>
-                  <span className="detail-value">{formatDate(booking.checkInDate)}</span>
+                <div>
+                  <p className="ci-label text-on-surface-muted">Check-out</p>
+                  <p className="text-body-md tabular-nums mt-0.5">{formatDate(booking.checkOutDate)}</p>
                 </div>
-                <div className="detail-row">
-                  <span className="detail-label">Check-out:</span>
-                  <span className="detail-value">{formatDate(booking.checkOutDate)}</span>
+                <div>
+                  <p className="ci-label text-on-surface-muted">{booking.totalNights} {booking.totalNights === 1 ? 'Night' : 'Nights'}</p>
+                  <p className="font-headline text-title-sm text-primary tabular-nums mt-0.5">{formatCurrency(booking.totalAmount)}</p>
                 </div>
-                <div className="detail-row">
-                  <span className="detail-label">Nights:</span>
-                  <span className="detail-value">{booking.totalNights}</span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-label">Total Amount:</span>
-                  <span className="detail-value amount">{formatCurrency(booking.totalAmount)}</span>
+                <div className="flex flex-col items-start lg:items-end gap-2">
+                  <StatusChip status={booking.status} />
+                  {canCancel(booking.status) && (
+                    <button onClick={() => handleCancelBooking(booking._id || booking.id)} className="ci-btn-ghost">
+                      Cancel Booking
+                    </button>
+                  )}
                 </div>
               </div>
-
-              <div className="booking-actions">
-                {canCancel(booking.status) && (
-                  <button
-                    className="btn-cancel"
-                    onClick={() => handleCancelBooking(booking._id || booking.id)}
-                  >
-                    Cancel Booking
-                  </button>
-                )}
-                <Link
-                  to={`/customer/payments?bookingId=${booking._id || booking.id}`}
-                  className="btn-view-payments"
-                >
-                  View Payments
-                </Link>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </PageShell>
   );
 };
 
