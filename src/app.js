@@ -17,6 +17,9 @@ dotenv.config();
 
 const app = express();
 
+// Behind Vercel's proxy: use the visitor's IP (for the rate limiter), not the proxy's
+app.set('trust proxy', 1);
+
 
 app.use(cors({
   // README documents CORS_ORIGIN; comma-separate several origins
