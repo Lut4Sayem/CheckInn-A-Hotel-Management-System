@@ -11,6 +11,7 @@ import Settings from '../models/Settings.js';
 import Feedback from '../models/Feedback.js';
 import Notification from '../models/Notification.js';
 import Subscriber from '../models/Subscriber.js';
+import { isDemoUser } from '../services/demoService.js';
 import { sendEmail } from '../utils/emailService.js';
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -106,6 +107,9 @@ export const listAllUsers = async (req, res, next) => {
  */
 export const updateUserRole = async (req, res, next) => {
   try {
+    if (isDemoUser(await User.findById(req.params.id))) {
+      return res.status(403).json(errorResponse('Demo accounts are locked', null, 403));
+    }
     const { id } = req.params;
     const { role } = req.body;
 
@@ -158,6 +162,9 @@ export const updateUserRole = async (req, res, next) => {
  */
 export const updateUserStatus = async (req, res, next) => {
   try {
+    if (isDemoUser(await User.findById(req.params.id))) {
+      return res.status(403).json(errorResponse('Demo accounts are locked', null, 403));
+    }
     const { id } = req.params;
     const { isActive } = req.body;
 
@@ -213,6 +220,9 @@ export const updateUserStatus = async (req, res, next) => {
  */
 export const updateUserDetails = async (req, res, next) => {
   try {
+    if (isDemoUser(await User.findById(req.params.id))) {
+      return res.status(403).json(errorResponse('Demo accounts are locked', null, 403));
+    }
     const { name, email } = req.body;
     if (!name?.trim() || !email?.trim()) {
       return res.status(400).json(errorResponse('Name and email are required', null, 400));
@@ -243,6 +253,9 @@ export const updateUserDetails = async (req, res, next) => {
  */
 export const deleteUser = async (req, res, next) => {
   try {
+    if (isDemoUser(await User.findById(req.params.id))) {
+      return res.status(403).json(errorResponse('Demo accounts are locked', null, 403));
+    }
     const { id } = req.params;
     if (id === req.user.id) {
       return res.status(400).json(errorResponse('You cannot delete your own account', null, 400));

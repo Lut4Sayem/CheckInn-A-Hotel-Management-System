@@ -8,6 +8,7 @@ import { rateLimiter } from '../middleware/rateLimiter.js';
 import {
   register,
   login,
+  demoLogin,
   logout,
   refreshToken,
   requestPasswordReset,
@@ -31,6 +32,7 @@ router.post('/register', authLimiter, register);
  * @access Public
  */
 router.post('/login', authLimiter, login);
+router.post('/demo-login', authLimiter, demoLogin);
 
 /**
  * @route POST /api/auth/logout

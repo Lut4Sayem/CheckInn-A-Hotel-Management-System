@@ -8,6 +8,7 @@ import { successResponse, errorResponse } from '../utils/ApiResponse.js';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/jwtToken.js';
 import { generateResetToken, hashResetToken } from '../utils/generateToken.js';
 import { sendPasswordResetToken } from '../utils/emailService.js';
+import { getDemoUser, isDemoEnabled, isDemoUser } from '../services/demoService.js';
 
 /**
  * @typedef {Object} RegisterRequest
@@ -90,6 +91,41 @@ export const register = async (req, res, next) => {
  * @param {import('express').Response} res - Express response object
  * @param {import('express').NextFunction} next - Express next function
  */
+/** Issue tokens (refresh token in an HTTP-only cookie) and send the user */
+const sendLoginResponse = (res, user) => {
+  const accessToken = generateAccessToken(user._id);
+  const refreshToken = generateRefreshToken(user._id);
+
+  res.cookie('refreshToken', refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  });
+
+  res.status(200).json(
+    successResponse('Login successful', { user: publicUser(user), accessToken }, 200)
+  );
+};
+
+/**
+ * One-click sign-in to a demo account (customer, staff or admin) for portfolio visitors
+ */
+export const demoLogin = async (req, res, next) => {
+  try {
+    if (!isDemoEnabled()) {
+      return res.status(404).json(errorResponse('Demo mode is turned off', null, 404));
+    }
+    const user = await getDemoUser(req.body?.role);
+    if (!user) {
+      return res.status(400).json(errorResponse('Role must be customer, staff or admin', null, 400));
+    }
+    sendLoginResponse(res, user);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -125,34 +161,7 @@ export const login = async (req, res, next) => {
       );
     }
 
-    // Generate tokens
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-
-    // Set refresh token as HTTP-only cookie
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-
-    // Remove password from response
-    const userData = {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-    };
-
-    res.status(200).json(
-      successResponse('Login successful', {
-        user: userData,
-        accessToken,
-      }, 200)
-    );
+    sendLoginResponse(res, user);
   } catch (error) {
     next(error);
   }
@@ -245,8 +254,8 @@ export const requestPasswordReset = async (req, res, next) => {
 
     const user = await User.findOne({ email: email.toLowerCase() });
 
-    // Don't reveal if user exists or not (security best practice)
-    if (!user) {
+    // Don't reveal if user exists or not (security best practice); demo accounts never get reset tokens
+    if (!user || isDemoUser(user)) {
       return res.status(200).json(
         successResponse('If the email exists, a password reset link has been sent', null, 200)
       );
@@ -382,6 +391,9 @@ export const updateMe = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user.id);
+    if (isDemoUser(user)) {
+      return res.status(403).json(errorResponse('Demo accounts cannot be edited', null, 403));
+    }
     user.name = name.trim();
     user.email = normalizedEmail;
     await user.save();
@@ -406,6 +418,9 @@ export const changePassword = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user.id).select('+password');
+    if (isDemoUser(user)) {
+      return res.status(403).json(errorResponse('Demo accounts cannot change their password', null, 403));
+    }
     if (!(await user.comparePassword(currentPassword))) {
       return res.status(400).json(errorResponse('Current password is incorrect', null, 400));
     }

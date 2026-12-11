@@ -16,7 +16,7 @@ const Login = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login, isAuthenticated, user } = useAuth();
+  const { login, demoLogin, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
   // Redirect if already authenticated
@@ -33,6 +33,18 @@ const Login = () => {
       [e.target.name]: e.target.value,
     });
     setError('');
+  };
+
+  const handleDemo = async (role) => {
+    setError('');
+    setLoading(true);
+    const result = await demoLogin(role);
+    if (result.success) {
+      navigate(`/${result.data.data.user.role}/dashboard`, { replace: true });
+    } else {
+      setError(result.error);
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -73,6 +85,22 @@ const Login = () => {
           New to CheckInn? <Link to="/register" className="text-primary font-medium hover:underline">Create account</Link>
         </p>
       </form>
+
+      <section aria-labelledby="demo-heading" className="mt-6 pt-6 border-t border-outline">
+        <h2 id="demo-heading" className="ci-label text-center text-on-surface-muted">Explore the live demo, no account needed</h2>
+        <div className="grid grid-cols-3 gap-2 mt-3">
+          {[
+            ['customer', 'Guest', 'person'],
+            ['staff', 'Staff', 'concierge'],
+            ['admin', 'Admin', 'admin_panel_settings'],
+          ].map(([role, label, icon]) => (
+            <button key={role} type="button" onClick={() => handleDemo(role)} disabled={loading} className="ci-btn-ghost flex-col py-3">
+              <span className="material-symbols-outlined text-[24px]">{icon}</span>
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
     </AuthLayout>
   );
 };

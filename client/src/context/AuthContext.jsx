@@ -55,22 +55,35 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const response = await api.post('/auth/login', { email, password });
-      const { user, accessToken } = response.data.data;
-      console.log("LOGIN RESPONSE DATA:", response.data);
-
-
-      localStorage.setItem('accessToken', accessToken);
-      localStorage.setItem('user', JSON.stringify(user));
-      setAccessToken(accessToken);
-      setUser(user);
-
-      return { success: true, data: response.data };
+      return saveSession(response);
     } catch (error) {
       return {
         success: false,
         error: error.response?.data?.message || 'Login failed',
       };
     }
+  };
+
+  /** One-click sign-in to the demo account for a role (customer, staff or admin) */
+  const demoLogin = async (role) => {
+    try {
+      const response = await api.post('/auth/demo-login', { role });
+      return saveSession(response);
+    } catch (error) {
+      return {
+        success: false,
+        error: error.response?.data?.message || 'Demo login failed',
+      };
+    }
+  };
+
+  const saveSession = (response) => {
+    const { user, accessToken } = response.data.data;
+    localStorage.setItem('accessToken', accessToken);
+    localStorage.setItem('user', JSON.stringify(user));
+    setAccessToken(accessToken);
+    setUser(user);
+    return { success: true, data: response.data };
   };
 
   /**
@@ -140,6 +153,7 @@ export const AuthProvider = ({ children }) => {
     accessToken,
     loading,
     login,
+    demoLogin,
     register,
     logout,
     updateToken,

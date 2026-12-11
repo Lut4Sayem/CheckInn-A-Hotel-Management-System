@@ -108,6 +108,12 @@ const Home = () => {
                   <a href="#why-choose-us" aria-label="Photo gallery" className="hover:text-on-charcoal transition-colors"><span className="material-symbols-outlined">photo_camera</span></a>
                   <a href="#footer" aria-label="Contact" className="hover:text-on-charcoal transition-colors"><span className="material-symbols-outlined">mail</span></a>
                 </div>
+                {!isAuthenticated && (
+                  <Link to="/login" className="inline-flex items-center gap-2 bg-primary text-on-primary px-4 py-1.5 rounded-full font-label text-label-sm uppercase hover:bg-crimson transition-colors">
+                    <span className="material-symbols-outlined">play_circle</span>
+                    <span>Try Demo</span>
+                  </Link>
+                )}
                 <Link to={accountLink} className="inline-flex items-center gap-2 bg-surface text-on-surface px-4 py-1.5 rounded-full font-label text-label-sm uppercase hover:bg-surface-subtle transition-colors">
                   <span className="material-symbols-outlined">person</span>
                   <span>{isAuthenticated ? 'My Account' : 'Login / Sign up'}</span>
