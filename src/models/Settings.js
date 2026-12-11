@@ -24,7 +24,7 @@ const settingsSchema = new mongoose.Schema(
     },
     currencySymbol: {
       type: String,
-      default: '$',
+      default: '৳',
       trim: true,
       maxlength: 5,
     },
