@@ -1,0 +1,166 @@
+/**
+ * @fileoverview Shared logged-in layout: photo banner header, role nav, footer
+ * @module components/PageShell
+ */
+
+import React from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const NAV = {
+  customer: {
+    items: [
+      ['/customer/dashboard', 'Dashboard'],
+      ['/customer/rooms', 'Search Rooms'],
+      ['/customer/bookings', 'My Bookings'],
+      ['/customer/payments', 'Payments'],
+      ['/customer/feedback', 'Feedback'],
+    ],
+    tab: ['/customer/rooms', 'Book Now'],
+  },
+  staff: {
+    items: [
+      ['/staff/dashboard', 'Dashboard'],
+      ['/staff/bookings', 'Bookings'],
+      ['/staff/billing', 'Billing'],
+      ['/staff/services', 'Services'],
+      ['/customer/rooms', 'Rooms'],
+      ['/admin/feedback', 'Feedback'],
+    ],
+    tab: ['/staff/front-desk', 'Front Desk'],
+  },
+  admin: {
+    items: [
+      ['/admin/dashboard', 'Dashboard'],
+      ['/admin/rooms', 'Rooms'],
+      ['/admin/services', 'Services'],
+      ['/admin/users', 'Users'],
+      ['/admin/staff', 'Staff'],
+      ['/admin/bookings', 'Bookings'],
+      ['/admin/payments', 'Payments'],
+      ['/admin/feedback', 'Feedback'],
+      ['/admin/settings', 'Settings'],
+    ],
+    tab: ['/admin/reports', 'Reports'],
+  },
+};
+
+export const Flourish = ({ className = '' }) => (
+  <div className={`flex justify-center mt-2 ${className}`} aria-hidden="true">
+    <svg width="140" height="20" viewBox="0 0 140 20" fill="none">
+      <path d="M5 10H45M95 10H135" stroke="currentColor" strokeWidth="1" />
+      <path d="M52 10C58 4 64 4 70 10C76 16 82 16 88 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="70" cy="10" r="2.5" fill="currentColor" />
+    </svg>
+  </div>
+);
+
+export const SectionTitle = ({ children, className = '' }) => (
+  <div className={`text-center mb-8 ${className}`}>
+    <h2 className="font-headline text-headline-md uppercase text-on-surface">{children}</h2>
+    <Flourish className="text-on-surface-muted" />
+  </div>
+);
+
+export const Logo = ({ dark = false }) => (
+  <Link to="/" className="flex items-center gap-0.5">
+    <span className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-headline-md">C</span>
+    <span className={`font-headline text-headline-md tracking-wide ${dark ? 'text-on-surface' : 'text-on-charcoal'}`}>heckInn</span>
+  </Link>
+);
+
+const STATUS_CHIP = {
+  pending: 'bg-status-pending-bg text-status-pending-text',
+  approved: 'bg-status-approved-bg text-status-approved-text',
+  checked_in: 'bg-status-checked-in-bg text-status-checked-in-text',
+  checked_out: 'bg-status-checked-out-bg text-status-checked-out-text',
+  cancelled: 'bg-status-cancelled-bg text-status-cancelled-text',
+  paid: 'bg-status-checked-in-bg text-status-checked-in-text',
+  failed: 'bg-status-cancelled-bg text-status-cancelled-text',
+  available: 'bg-status-checked-in-bg text-status-checked-in-text',
+  booked: 'bg-status-approved-bg text-status-approved-text',
+  maintenance: 'bg-status-pending-bg text-status-pending-text',
+  active: 'bg-status-checked-in-bg text-status-checked-in-text',
+  inactive: 'bg-status-checked-out-bg text-status-checked-out-text',
+};
+
+export const StatusChip = ({ status }) => (
+  <span className={`ci-chip ${STATUS_CHIP[status] || 'bg-surface-subtle text-on-surface-muted'}`}>
+    {String(status || '').replace('_', ' ')}
+  </span>
+);
+
+const PageShell = ({ title, image = '/images/hero-dusk-resort.jpg', children }) => {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const nav = NAV[user?.role] || NAV.customer;
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface">
+      <section className="relative w-full min-h-[290px] overflow-hidden flex flex-col justify-between pb-10">
+        <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-charcoal/65" />
+
+        <header className="relative z-20 w-full">
+          <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+            <Logo />
+            <div className="flex items-center gap-4">
+              <span className="hidden sm:inline-flex items-center gap-2 text-body-sm text-on-charcoal">
+                <span className="material-symbols-outlined">account_circle</span>
+                <span>{user?.name}</span>
+                <span className="text-on-charcoal/60 capitalize">({user?.role})</span>
+              </span>
+              <button onClick={handleLogout} className="inline-flex items-center gap-1.5 bg-surface text-on-surface px-4 py-1.5 rounded-full font-label text-label-sm uppercase hover:bg-surface-subtle transition-colors">
+                <span className="material-symbols-outlined">logout</span>
+                <span>Log out</span>
+              </button>
+            </div>
+          </div>
+
+          <nav aria-label="Main navigation" className="max-w-6xl mx-auto px-6">
+            <div className="bg-surface rounded shadow-lg flex items-center justify-between overflow-hidden">
+              <ul className="flex items-center gap-6 px-6 py-4 overflow-x-auto">
+                {nav.items.map(([to, label]) => (
+                  <li key={to}>
+                    <NavLink
+                      to={to}
+                      end
+                      className={({ isActive }) =>
+                        `font-label text-label-sm uppercase whitespace-nowrap ${isActive ? 'text-primary' : 'text-on-surface hover:text-primary'}`
+                      }
+                    >
+                      {label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+              <Link to={nav.tab[0]} className="angled-tab bg-primary hover:bg-crimson text-on-primary font-label text-label-sm uppercase px-9 py-4 shrink-0 transition-colors">
+                {nav.tab[1]}
+              </Link>
+            </div>
+          </nav>
+        </header>
+
+        <div className="relative z-10 max-w-6xl mx-auto w-full px-6 text-center pt-6">
+          <h1 className="font-script text-script-banner-mobile md:text-script-banner text-on-charcoal">{title}</h1>
+          <Flourish className="text-on-charcoal/70 mt-1" />
+        </div>
+      </section>
+
+      <main className="flex-1 bg-surface py-12 px-6">
+        <div className="max-w-6xl mx-auto space-y-12">{children}</div>
+      </main>
+
+      <footer className="bg-footer-dark text-on-charcoal/70 py-6 px-6 text-center text-body-sm">
+        © {new Date().getFullYear()} CheckInn Boutique Hotel • Road 71, Gulshan-2, Dhaka
+      </footer>
+    </div>
+  );
+};
+
+export default PageShell;
