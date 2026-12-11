@@ -6,12 +6,15 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { Link } from 'react-router-dom';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import './StaffBookingsDashboard.css';
+import PageShell, { Pager, StatusChip, FormField, EmptyState } from '../components/PageShell';
 
 const StaffBookingsDashboard = () => {
   const { user } = useAuth();
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,7 +30,10 @@ const StaffBookingsDashboard = () => {
     if (user && ['staff', 'admin'].includes(user.role)) {
       fetchBookings();
     }
-  }, [user]);
+  }, [user, filters, page]);
+
+  // New filters start again from page 1
+  useEffect(() => setPage(1), [filters]);
 
   const fetchBookings = async () => {
     try {
@@ -39,7 +45,9 @@ const StaffBookingsDashboard = () => {
       if (filters.roomId) params.append('roomId', filters.roomId);
       if (filters.guestId) params.append('guestId', filters.guestId);
 
+      params.append('page', page);
       const response = await api.get(`/bookings?${params.toString()}`);
+      setPagination(response.data.data?.pagination || null);
       setBookings(response.data.data.bookings || []);
       setError('');
     } catch (err) {
@@ -48,12 +56,6 @@ const StaffBookingsDashboard = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (user && ['staff', 'admin'].includes(user.role)) {
-      fetchBookings();
-    }
-  }, [filters]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
@@ -107,183 +109,98 @@ const StaffBookingsDashboard = () => {
     });
   };
 
-  const getStatusBadgeClass = (status) => {
-    const statusMap = {
-      pending: 'status-pending',
-      approved: 'status-approved',
-      checked_in: 'status-checked-in',
-      checked_out: 'status-checked-out',
-      cancelled: 'status-cancelled',
-    };
-    return statusMap[status] || '';
-  };
-
   if (!user || !['staff', 'admin'].includes(user.role)) {
-    return <div className="staff-only">Staff/Admin access required</div>;
+    return <PageShell title="Bookings"><div className="ci-error">Staff/Admin access required</div></PageShell>;
   }
 
-  if (loading && bookings.length === 0) {
-    return <Loader />;
-  }
 
   return (
-    <div className="staff-bookings-dashboard">
-      <div className="page-header">
-        <h1>Bookings Management</h1>
+    <PageShell title="Bookings Management" image="/images/double-room.jpg">
+      <div className="flex justify-end">
+        <Link to="/customer/rooms" className="ci-btn-sm">
+          <span className="material-symbols-outlined">person_add</span>
+          New Walk-in Booking
+        </Link>
       </div>
+      <section className="ci-card shadow-md p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+        <FormField label="Status">
+          <select name="status" value={filters.status} onChange={handleFilterChange} className="ci-input">
+            <option value="">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="checked_in">Checked In</option>
+            <option value="checked_out">Checked Out</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </FormField>
+        <FormField label="Check-in (from)">
+          <input type="date" name="checkInDate" value={filters.checkInDate} onChange={handleFilterChange} className="ci-input" />
+        </FormField>
+        <FormField label="Check-out (to)">
+          <input type="date" name="checkOutDate" value={filters.checkOutDate} onChange={handleFilterChange} className="ci-input" />
+        </FormField>
+        <FormField label="Room ID">
+          <input type="text" name="roomId" value={filters.roomId} onChange={handleFilterChange} placeholder="Room ID" className="ci-input" />
+        </FormField>
+        <FormField label="Guest ID">
+          <input type="text" name="guestId" value={filters.guestId} onChange={handleFilterChange} placeholder="Guest ID" className="ci-input" />
+        </FormField>
+        <button className="ci-btn-ghost py-3" onClick={handleClearFilters}>Clear Filters</button>
+      </section>
 
-      <div className="filters-card">
-        <h2>Filters</h2>
-        <div className="filters-grid">
-          <div className="form-group">
-            <label>Status</label>
-            <select name="status" value={filters.status} onChange={handleFilterChange}>
-              <option value="">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="checked_in">Checked In</option>
-              <option value="checked_out">Checked Out</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </div>
+      {error && <div className="ci-error">{error}</div>}
 
-          <div className="form-group">
-            <label>Check-in Date (from)</label>
-            <input
-              type="date"
-              name="checkInDate"
-              value={filters.checkInDate}
-              onChange={handleFilterChange}
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Check-out Date (to)</label>
-            <input
-              type="date"
-              name="checkOutDate"
-              value={filters.checkOutDate}
-              onChange={handleFilterChange}
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Room ID</label>
-            <input
-              type="text"
-              name="roomId"
-              value={filters.roomId}
-              onChange={handleFilterChange}
-              placeholder="Room ID"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Guest ID</label>
-            <input
-              type="text"
-              name="guestId"
-              value={filters.guestId}
-              onChange={handleFilterChange}
-              placeholder="Guest ID"
-            />
-          </div>
-        </div>
-
-        <button className="btn-clear" onClick={handleClearFilters}>
-          Clear Filters
-        </button>
-      </div>
-
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="bookings-table-container">
-        {bookings.length === 0 ? (
-          <div className="empty-state">
-            <p>No bookings found matching your criteria.</p>
-          </div>
-        ) : (
-          <table className="bookings-table">
+      {loading && bookings.length === 0 ? (
+        <Loader />
+      ) : bookings.length === 0 ? (
+        <EmptyState>No bookings found matching your criteria.</EmptyState>
+      ) : (
+        <div className="ci-card shadow-md overflow-x-auto">
+          <table className="w-full">
             <thead>
               <tr>
-                <th>Booking ID</th>
-                <th>Guest</th>
-                <th>Room</th>
-                <th>Check-in</th>
-                <th>Check-out</th>
-                <th>Nights</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Actions</th>
+                {['Booking ID', 'Guest', 'Room', 'Check-in', 'Check-out', 'Nights', 'Guests', 'Amount', 'Status', 'Actions'].map((h) => <th key={h} className="ci-th">{h}</th>)}
               </tr>
             </thead>
             <tbody>
-              {bookings.map((booking) => (
-                <tr key={booking._id || booking.id}>
-                  <td className="booking-id">
-                    {(booking._id || booking.id).toString().slice(-8)}
-                  </td>
-                  <td>
-                    <div className="guest-info">
+              {bookings.map((booking) => {
+                const id = booking._id || booking.id;
+                return (
+                  <tr key={id} className="hover:bg-surface-subtle">
+                    <td className="ci-td font-medium">{id.toString().slice(-8)}</td>
+                    <td className="ci-td">
                       <div>{booking.guest?.name || 'N/A'}</div>
-                      <div className="guest-email">
-                        {booking.guest?.email || ''}
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div>
-                      <strong>{booking.room?.code || 'N/A'}</strong>
-                    </div>
-                    <div className="room-type">
-                      {booking.room?.type?.toUpperCase() || 'N/A'}
-                    </div>
-                  </td>
-                  <td>{formatDate(booking.checkInDate)}</td>
-                  <td>{formatDate(booking.checkOutDate)}</td>
-                  <td>{booking.totalNights}</td>
-                  <td className="amount">
-                    {formatCurrency(booking.totalAmount)}
-                  </td>
-                  <td>
-                    <span
-                      className={`status-badge ${getStatusBadgeClass(
-                        booking.status
-                      )}`}
-                    >
-                      {booking.status.replace('_', ' ').toUpperCase()}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="action-buttons">
-                      {booking.status === 'pending' && (
-                        <button
-                          className="btn-approve"
-                          onClick={() => handleApprove(booking._id || booking.id)}
-                        >
-                          Approve
-                        </button>
-                      )}
-                      {booking.status !== 'checked_out' &&
-                        booking.status !== 'cancelled' && (
-                          <button
-                            className="btn-cancel"
-                            onClick={() =>
-                              handleCancel(booking._id || booking.id)
-                            }
-                          >
-                            Cancel
-                          </button>
+                      <div className="text-body-sm text-on-surface-muted">{booking.guest?.email || ''}</div>
+                    </td>
+                    <td className="ci-td">
+                      <div className="font-medium">{booking.room?.code || 'N/A'}</div>
+                      <div className="text-body-sm text-on-surface-muted capitalize">{booking.room?.type || 'N/A'}</div>
+                    </td>
+                    <td className="ci-td whitespace-nowrap">{formatDate(booking.checkInDate)}</td>
+                    <td className="ci-td whitespace-nowrap">{formatDate(booking.checkOutDate)}</td>
+                    <td className="ci-td text-center">{booking.totalNights}</td>
+                    <td className="ci-td text-center">{booking.numberOfGuests || 1}</td>
+                    <td className="ci-td tabular-nums font-medium">{formatCurrency(booking.totalAmount)}</td>
+                    <td className="ci-td"><StatusChip status={booking.status} /></td>
+                    <td className="ci-td">
+                      <div className="flex gap-2">
+                        {booking.status === 'pending' && (
+                          <button className="ci-btn-sm" onClick={() => handleApprove(id)}>Approve</button>
                         )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {booking.status !== 'checked_out' && booking.status !== 'cancelled' && (
+                          <button className="ci-btn-ghost" onClick={() => handleCancel(id)}>Cancel</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+      <Pager pagination={pagination} onPage={setPage} />
+    </PageShell>
   );
 };
 

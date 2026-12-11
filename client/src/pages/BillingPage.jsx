@@ -12,7 +12,7 @@ import bkashIcon from '../assets/payments/bkash.svg';
 import rocketIcon from '../assets/payments/rocket.svg';
 import nagadIcon from '../assets/payments/nagad.svg';
 import bankIcon from '../assets/payments/bank.svg';
-import './BillingPage.css';
+import PageShell, { StatusChip, FormField } from '../components/PageShell';
 
 const BillingPage = () => {
   const { user } = useAuth();
@@ -39,7 +39,7 @@ const BillingPage = () => {
   const fetchBookings = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/bookings');
+      const response = await api.get('/bookings?limit=100'); // shortcut: newest 100 only, add search if the hotel grows
       setBookings(response.data.data.bookings || []);
       setError('');
     } catch (err) {
@@ -161,121 +161,80 @@ const BillingPage = () => {
   };
 
   if (!user || !['staff', 'admin'].includes(user.role)) {
-    return <div className="staff-only">Staff/Admin access required</div>;
+    return <PageShell title="Billing"><div className="ci-error">Staff/Admin access required</div></PageShell>;
   }
 
+  const LOCAL_METHODS = [
+    ['bkash', bkashIcon, 'bKash'],
+    ['rocket', rocketIcon, 'Rocket'],
+    ['nagad', nagadIcon, 'Nagad'],
+    ['bank', bankIcon, 'Bank'],
+  ];
+
   return (
-    <div className="billing-page">
-      <div className="page-header">
-        <h1>Billing & Invoices</h1>
-      </div>
+    <PageShell title="Billing & Invoices" image="/images/signature-dining.jpg">
+      {error && <div className="ci-error print:hidden">{error}</div>}
 
-      {error && <div className="error-message">{error}</div>}
-
-      <div className="billing-container">
-        {/* Bookings List */}
-        <div className="bookings-section">
-          <div className="section-header">
-            <h2>Bookings</h2>
-            <input
-              type="text"
-              placeholder="Search by guest name, email, room, or booking ID..."
-              value={searchTerm}
-              onChange={handleSearch}
-              className="search-input"
-            />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <section className="lg:col-span-4 space-y-4 print:hidden">
+          <h2 className="font-headline text-title-sm uppercase">Bookings</h2>
+          <div className="relative">
+            <span className="material-symbols-outlined text-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+            <input type="text" placeholder="Guest, email, room or booking ID" value={searchTerm} onChange={handleSearch} className="ci-input pl-10" />
           </div>
-
           {loading && bookings.length === 0 ? (
             <Loader />
+          ) : filteredBookings.length === 0 ? (
+            <p className="text-body-sm text-on-surface-muted text-center py-6">No bookings found</p>
           ) : (
-            <div className="bookings-list">
-              {filteredBookings.length === 0 ? (
-                <p className="empty-message">No bookings found</p>
-              ) : (
-                filteredBookings.map((booking) => (
-                  <div
-                    key={booking._id || booking.id}
-                    className={`booking-item ${
-                      selectedBooking === (booking._id || booking.id)
-                        ? 'selected'
-                        : ''
-                    }`}
-                    onClick={() => handleViewInvoice(booking._id || booking.id)}
-                  >
-                    <div className="booking-info">
-                      <div className="guest-name">
-                        {booking.guest?.name || 'N/A'}
-                      </div>
-                      <div className="booking-details">
-                        <span>Room: {booking.room?.code || 'N/A'}</span>
-                        <span>•</span>
-                        <span>
-                          {formatDate(booking.checkInDate)} -{' '}
-                          {formatDate(booking.checkOutDate)}
-                        </span>
-                      </div>
-                      <div className="booking-amount">
-                        Total: {formatCurrency(booking.totalAmount)}
-                      </div>
+            <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
+              {filteredBookings.map((booking) => {
+                const id = booking._id || booking.id;
+                const active = selectedBooking === id;
+                return (
+                  <button key={id} onClick={() => handleViewInvoice(id)} className={`w-full text-left ci-card p-4 transition-colors ${active ? 'border-primary ring-1 ring-primary' : 'hover:border-primary'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-headline text-title-sm">{booking.guest?.name || 'N/A'}</span>
+                      <StatusChip status={booking.status} />
                     </div>
-                    <div className="booking-status">
-                      <span
-                        className={`status-badge status-${booking.status?.replace(
-                          '_',
-                          '-'
-                        )}`}
-                      >
-                        {booking.status?.replace('_', ' ').toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
+                    <p className="text-body-sm text-on-surface-muted mt-1">
+                      Room {booking.room?.code || 'N/A'} • {formatDate(booking.checkInDate)} - {formatDate(booking.checkOutDate)}
+                    </p>
+                    <p className="text-body-sm font-medium tabular-nums mt-1">Total: {formatCurrency(booking.totalAmount)}</p>
+                  </button>
+                );
+              })}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Invoice Section */}
-        {invoice && (
-          <div className="invoice-section">
-            <div className="invoice-actions">
-              <button
-                className="btn-primary"
-                onClick={() => setShowPaymentForm(!showPaymentForm)}
-              >
-                {showPaymentForm ? 'Cancel Payment' : 'Record Payment'}
-              </button>
-              <button className="btn-secondary" onClick={handlePrintInvoice}>
-                Print Invoice
-              </button>
+        <section className="lg:col-span-8 space-y-6 print:col-span-12">
+          {!invoice ? (
+            <div className="relative rounded overflow-hidden min-h-[360px] flex items-center justify-center text-center print:hidden">
+              <img src="/images/lobby-concierge.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-charcoal/70" />
+              <p className="relative font-script text-script-banner-mobile text-on-charcoal px-6">Select a booking to open its invoice</p>
             </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-3 print:hidden">
+                <button className="ci-btn-sm" onClick={() => setShowPaymentForm(!showPaymentForm)}>
+                  <span className="material-symbols-outlined">{showPaymentForm ? 'close' : 'add_card'}</span>
+                  {showPaymentForm ? 'Cancel Payment' : 'Record Payment'}
+                </button>
+                <button className="ci-btn-ghost" onClick={handlePrintInvoice}>
+                  <span className="material-symbols-outlined">print</span>
+                  Print Invoice
+                </button>
+              </div>
 
-            {showPaymentForm && (
-              <div className="payment-form-card">
-                <h3>Record Payment</h3>
-                <form onSubmit={handleRecordPayment}>
-                  <div className="form-group">
-                    <label>Amount *</label>
-                    <input
-                      type="number"
-                      name="amount"
-                      value={paymentData.amount}
-                      onChange={handlePaymentInputChange}
-                      required
-                      min="0"
-                      step="0.01"
-                      placeholder="0.00"
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Payment Method *</label>
-                    <select
-                      name="paymentMethod"
-                      value={paymentData.paymentMethod}
-                      onChange={handlePaymentInputChange}
-                      required
-                    >
+              {showPaymentForm && (
+                <form onSubmit={handleRecordPayment} className="ci-card shadow-md p-5 grid grid-cols-1 sm:grid-cols-4 gap-4 items-end print:hidden">
+                  <FormField label="Amount *">
+                    <input type="number" name="amount" value={paymentData.amount} onChange={handlePaymentInputChange} required min="0" step="0.01" placeholder="0.00" className="ci-input" />
+                  </FormField>
+                  <FormField label="Payment Method *">
+                    <select name="paymentMethod" value={paymentData.paymentMethod} onChange={handlePaymentInputChange} required className="ci-input">
                       <option value="cash">Cash</option>
                       <option value="card">Card</option>
                       <option value="bkash">bKash</option>
@@ -285,227 +244,130 @@ const BillingPage = () => {
                       <option value="online">Online</option>
                       <option value="sslcommerz">SSL Commerz</option>
                     </select>
+                  </FormField>
+                  {(paymentData.paymentMethod === 'online' || paymentData.paymentMethod === 'sslcommerz') ? (
+                    <FormField label="Transaction ID (optional)">
+                      <input type="text" name="transactionId" value={paymentData.transactionId} onChange={handlePaymentInputChange} placeholder="Transaction ID" className="ci-input" />
+                    </FormField>
+                  ) : <div className="hidden sm:block" />}
+                  <button type="submit" className="ci-btn py-2.5" disabled={loading}>{loading ? 'Processing...' : 'Record Payment'}</button>
+                </form>
+              )}
+
+              <article className="ci-card shadow-lg overflow-hidden print:shadow-none print:border-0">
+                <header className="bg-charcoal text-on-charcoal p-6 flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-0.5">
+                      <span className="w-9 h-9 rounded-full bg-primary flex items-center justify-center font-headline text-headline-md">C</span>
+                      <span className="font-headline text-headline-md tracking-wide">heckInn</span>
+                    </div>
+                    <p className="text-body-sm text-on-charcoal/70 mt-2">Road 71, Gulshan-2, Dhaka 1212</p>
+                    <p className="text-body-sm text-on-charcoal/70">+880 2-8834510 • concierge@checkinn.com.bd</p>
                   </div>
-                  {(paymentData.paymentMethod === 'online' || paymentData.paymentMethod === 'sslcommerz') && (
-                    <div className="form-group">
-                      <label>Transaction ID (optional)</label>
-                      <input
-                        type="text"
-                        name="transactionId"
-                        value={paymentData.transactionId}
-                        onChange={handlePaymentInputChange}
-                        placeholder="Transaction ID"
-                      />
+                  <div className="text-right">
+                    <p className="ci-label text-crimson">Invoice</p>
+                    <p className="font-headline text-headline-md">{invoice.invoiceNumber}</p>
+                    <p className="text-body-sm text-on-charcoal/70">Date: {formatDate(invoice.issueDate)}</p>
+                  </div>
+                </header>
+
+                <div className="p-6 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div>
+                      <p className="ci-label text-on-surface-muted mb-1">Bill To</p>
+                      <p className="font-headline text-title-sm">{invoice.guest.name}</p>
+                      <p className="text-body-sm text-on-surface-muted">{invoice.guest.email}</p>
+                    </div>
+                    <div>
+                      <p className="ci-label text-on-surface-muted mb-1">Booking Details</p>
+                      <p className="text-body-sm">Room {invoice.room.code} (<span className="capitalize">{invoice.room.type}</span>)</p>
+                      <p className="text-body-sm">{formatDate(invoice.stayDetails.checkInDate)} - {formatDate(invoice.stayDetails.checkOutDate)}</p>
+                      <p className="text-body-sm">{invoice.stayDetails.totalNights} nights</p>
+                    </div>
+                  </div>
+
+                  <table className="w-full">
+                    <thead>
+                      <tr>
+                        <th className="ci-th">Description</th>
+                        <th className="ci-th text-right">Quantity</th>
+                        <th className="ci-th text-right">Unit Price</th>
+                        <th className="ci-th text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoice.lineItems.map((item, index) => (
+                        <tr key={index}>
+                          <td className="ci-td">{item.description}</td>
+                          <td className="ci-td text-right tabular-nums">{item.quantity}</td>
+                          <td className="ci-td text-right tabular-nums">{formatCurrency(item.unitPrice)}</td>
+                          <td className="ci-td text-right tabular-nums">{formatCurrency(item.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      {invoice.totals.tax > 0 && (
+                        <>
+                          <tr>
+                            <td colSpan="3" className="px-4 pt-3 text-right text-body-sm text-on-surface-muted">Subtotal</td>
+                            <td className="px-4 pt-3 text-right tabular-nums">{formatCurrency(invoice.totals.subtotal)}</td>
+                          </tr>
+                          <tr>
+                            <td colSpan="3" className="px-4 pt-1 text-right text-body-sm text-on-surface-muted">Tax ({invoice.totals.taxRate}%)</td>
+                            <td className="px-4 pt-1 text-right tabular-nums">{formatCurrency(invoice.totals.tax)}</td>
+                          </tr>
+                        </>
+                      )}
+                      <tr>
+                        <td colSpan="3" className="px-4 pt-4 text-right font-headline text-title-sm uppercase">Total</td>
+                        <td className="px-4 pt-4 text-right font-headline text-headline-md text-primary tabular-nums">{formatCurrency(invoice.totals.total)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  <div className="bg-surface-subtle border border-outline rounded p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <p className="ci-label text-on-surface-muted">Total Paid</p>
+                      <p className="font-headline text-title-sm tabular-nums mt-1">{formatCurrency(invoice.paymentSummary.totalPaid)}</p>
+                    </div>
+                    <div>
+                      <p className="ci-label text-on-surface-muted">Balance Due</p>
+                      <p className={`font-headline text-title-sm tabular-nums mt-1 ${invoice.paymentSummary.balanceDue > 0 ? 'text-primary' : 'text-status-checked-in-text'}`}>
+                        {formatCurrency(invoice.paymentSummary.balanceDue)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="ci-label text-on-surface-muted">Status</p>
+                      <p className="mt-1"><StatusChip status={invoice.paymentSummary.isFullyPaid ? 'paid' : 'pending'} /></p>
+                    </div>
+                  </div>
+
+                  {invoice.paymentSummary.balanceDue > 0 && (
+                    <div className="print:hidden">
+                      <h3 className="font-headline text-title-sm uppercase mb-3">Pay with Local Payment Methods</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {LOCAL_METHODS.map(([method, icon, label]) => (
+                          <button
+                            key={method}
+                            onClick={() => handleLocalPayment(method)}
+                            disabled={loading || processingPayment !== null}
+                            className="ci-card p-4 flex flex-col items-center gap-2 hover:border-primary transition-colors disabled:opacity-60"
+                          >
+                            <img src={icon} alt={label} className="h-10 object-contain" />
+                            <span className="font-label text-label-sm uppercase">{processingPayment === method ? 'Processing...' : `Pay with ${label}`}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-body-sm text-on-surface-muted mt-3">These are demo payments. No real transactions will be processed.</p>
                     </div>
                   )}
-                  <div className="form-actions">
-                    <button type="submit" className="btn-primary" disabled={loading}>
-                      {loading ? 'Processing...' : 'Record Payment'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            <div className="invoice-card printable">
-              <div className="invoice-header">
-                <div>
-                  <h2>CheckInn Hotel</h2>
-                  <p>123 Hotel Street, City, State 12345</p>
-                  <p>Phone: (555) 123-4567 | Email: info@checkinn.com</p>
                 </div>
-                <div className="invoice-number">
-                  <strong>Invoice #</strong>
-                  <div>{invoice.invoiceNumber}</div>
-                  <div className="invoice-date">
-                    Date: {formatDate(invoice.issueDate)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="invoice-body">
-                <div className="invoice-section-row">
-                  <div className="invoice-col">
-                    <h3>Bill To:</h3>
-                    <p>{invoice.guest.name}</p>
-                    <p>{invoice.guest.email}</p>
-                  </div>
-                  <div className="invoice-col">
-                    <h3>Booking Details:</h3>
-                    <p>Room: {invoice.room.code} ({invoice.room.type})</p>
-                    <p>
-                      Check-in: {formatDate(invoice.stayDetails.checkInDate)}
-                    </p>
-                    <p>
-                      Check-out: {formatDate(invoice.stayDetails.checkOutDate)}
-                    </p>
-                    <p>Nights: {invoice.stayDetails.totalNights}</p>
-                  </div>
-                </div>
-
-                <table className="invoice-table">
-                  <thead>
-                    <tr>
-                      <th>Description</th>
-                      <th>Quantity</th>
-                      <th>Unit Price</th>
-                      <th>Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoice.lineItems.map((item, index) => (
-                      <tr key={index}>
-                        <td>{item.description}</td>
-                        <td>{item.quantity}</td>
-                        <td>{formatCurrency(item.unitPrice)}</td>
-                        <td>{formatCurrency(item.total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan="3" className="total-label">
-                        <strong>Total:</strong>
-                      </td>
-                      <td className="total-amount">
-                        <strong>{formatCurrency(invoice.totals.total)}</strong>
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-
-                <div className="payment-summary">
-                  <h3>Payment Summary</h3>
-                  <div className="summary-row">
-                    <span>Total Paid:</span>
-                    <span>{formatCurrency(invoice.paymentSummary.totalPaid)}</span>
-                  </div>
-                  <div className="summary-row">
-                    <span>Balance Due:</span>
-                    <span
-                      className={
-                        invoice.paymentSummary.balanceDue > 0
-                          ? 'balance-due'
-                          : 'balance-paid'
-                      }
-                    >
-                      {formatCurrency(invoice.paymentSummary.balanceDue)}
-                    </span>
-                  </div>
-                  <div className="summary-row status-row">
-                    <span>Status:</span>
-                    <span
-                      className={
-                        invoice.paymentSummary.isFullyPaid
-                          ? 'status-paid'
-                          : 'status-pending'
-                      }
-                    >
-                      {invoice.paymentSummary.isFullyPaid
-                        ? 'Fully Paid'
-                        : 'Pending Payment'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Local Payment Methods */}
-                {invoice.paymentSummary.balanceDue > 0 && (
-                  <div className="local-payment-methods">
-                    <h3>Pay with Local Payment Methods</h3>
-                    <div className="payment-buttons-grid">
-                      <button
-                        className="payment-method-btn"
-                        onClick={() => handleLocalPayment('bkash')}
-                        disabled={loading || processingPayment !== null}
-                      >
-                        <img src={bkashIcon} alt="bKash" className="payment-icon" />
-                        <span>Pay with bKash</span>
-                        {processingPayment === 'bkash' && <span className="processing">Processing...</span>}
-                      </button>
-                      <button
-                        className="payment-method-btn"
-                        onClick={() => handleLocalPayment('rocket')}
-                        disabled={loading || processingPayment !== null}
-                      >
-                        <img src={rocketIcon} alt="Rocket" className="payment-icon" />
-                        <span>Pay with Rocket</span>
-                        {processingPayment === 'rocket' && <span className="processing">Processing...</span>}
-                      </button>
-                      <button
-                        className="payment-method-btn"
-                        onClick={() => handleLocalPayment('nagad')}
-                        disabled={loading || processingPayment !== null}
-                      >
-                        <img src={nagadIcon} alt="Nagad" className="payment-icon" />
-                        <span>Pay with Nagad</span>
-                        {processingPayment === 'nagad' && <span className="processing">Processing...</span>}
-                      </button>
-                      <button
-                        className="payment-method-btn"
-                        onClick={() => handleLocalPayment('bank')}
-                        disabled={loading || processingPayment !== null}
-                      >
-                        <img src={bankIcon} alt="Bank" className="payment-icon" />
-                        <span>Pay with Bank</span>
-                        {processingPayment === 'bank' && <span className="processing">Processing...</span>}
-                      </button>
-                    </div>
-                    <p className="payment-note">These are demo payments. No real transactions will be processed.</p>
-                  </div>
-                )}
-
-                {invoice.payments && invoice.payments.length > 0 && (
-                  <div className="payment-history">
-                    <h3>Payment History</h3>
-                    <table className="payment-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Amount</th>
-                          <th>Method</th>
-                          <th>Status</th>
-                          <th>Transaction ID</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {invoice.payments.map((payment) => (
-                          <tr key={payment.id}>
-                            <td>{formatDate(payment.createdAt)}</td>
-                            <td>{formatCurrency(payment.amount)}</td>
-                            <td>{payment.method.toUpperCase()}</td>
-                            <td>
-                              <span
-                                className={`payment-status status-${payment.status}`}
-                              >
-                                {payment.status.toUpperCase()}
-                              </span>
-                            </td>
-                            <td>{payment.transactionId || 'N/A'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div className="invoice-footer">
-                <p>Thank you for choosing CheckInn Hotel!</p>
-                <p className="footer-note">
-                  This is a computer-generated invoice. No signature required.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {!invoice && (
-          <div className="no-invoice-message">
-            <p>Select a booking to view invoice</p>
-          </div>
-        )}
+              </article>
+            </>
+          )}
+        </section>
       </div>
-    </div>
+    </PageShell>
   );
 };
 

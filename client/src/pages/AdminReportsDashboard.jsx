@@ -6,24 +6,20 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import PageShell, { FormField } from '../components/PageShell';
 import Loader from '../components/Loader';
 import {
   LineChart,
   Line,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from 'recharts';
 import formatCurrency from '../utils/formatCurrency';
-import './AdminReportsDashboard.css';
 
 const AdminReportsDashboard = () => {
   const { user } = useAuth();
@@ -38,7 +34,6 @@ const AdminReportsDashboard = () => {
     endDate: '',
   });
 
-  const COLORS = ['#3498db', '#27ae60', '#e74c3c', '#f39c12', '#9b59b6'];
 
   useEffect(() => {
     if (user?.role === 'admin') {
@@ -108,224 +103,152 @@ const AdminReportsDashboard = () => {
   };
 
   if (user?.role !== 'admin') {
-    return <div className="admin-only">Admin access required</div>;
+    return <PageShell title="Reports"><div className="ci-error">Admin access required</div></PageShell>;
   }
 
-  if (loading && !revenueData) {
-    return <Loader />;
-  }
+
+  const axis = { stroke: '#666666', fontSize: 12, tickLine: false };
+  const grid = <CartesianGrid stroke="#E5E5E5" vertical={false} />;
+  const tooltipStyle = { contentStyle: { borderRadius: 4, border: '1px solid #E5E5E5', fontFamily: 'Roboto' } };
+
+  const ChartCard = ({ title, children, className = '' }) => (
+    <section className={`ci-card shadow-md p-6 ${className}`}>
+      <h2 className="font-headline text-title-sm uppercase mb-4">{title}</h2>
+      {children}
+    </section>
+  );
+
+  const kpis = revenueData
+    ? [
+        ['Total Revenue', formatCurrency(revenueData.totalRevenue), `${revenueData.transactionCount} transactions`, 'payments'],
+        ['Occupancy Rate', occupancyData ? `${occupancyData.occupancyPercentage.toFixed(1)}%` : 'N/A', occupancyData ? `${occupancyData.bookedRoomNights} / ${occupancyData.totalRoomNights} room nights` : '', 'hotel'],
+        ['Top Services Revenue', formatCurrency(topServices.reduce((sum, s) => sum + s.totalRevenue, 0)), `${topServices.length} top services`, 'room_service'],
+      ]
+    : [];
 
   return (
-    <div className="admin-reports-dashboard">
-      <div className="page-header">
-        <h1>Reports & Analytics</h1>
-        <div className="header-controls">
-          <select
-            value={period}
-            onChange={handlePeriodChange}
-            className="period-select"
-          >
+    <PageShell title="Reports & Analytics" image="/images/hero-dusk-resort.jpg">
+      <section className="ci-card shadow-md p-5 flex flex-wrap items-end gap-4">
+        <FormField label="Period" className="w-44">
+          <select value={period} onChange={handlePeriodChange} className="ci-input">
             <option value="daily">Today</option>
             <option value="weekly">Last 7 Days</option>
             <option value="monthly">This Month</option>
           </select>
-          <button className="btn-refresh" onClick={fetchAllReports}>
-            Refresh
-          </button>
+        </FormField>
+        <button className="ci-btn-ghost py-3" onClick={fetchAllReports}>
+          <span className="material-symbols-outlined">refresh</span>Refresh
+        </button>
+        <div className="flex flex-wrap items-end gap-3 ml-auto">
+          <FormField label="Custom range: from">
+            <input type="date" value={dateRange.startDate} onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })} className="ci-input" />
+          </FormField>
+          <FormField label="To">
+            <input type="date" value={dateRange.endDate} onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })} className="ci-input" />
+          </FormField>
+          <button className="ci-btn-sm py-3" onClick={handleCustomDateRange}>Apply</button>
         </div>
-      </div>
+      </section>
 
-      <div className="custom-date-range">
-        <h3>Custom Date Range</h3>
-        <div className="date-inputs">
-          <input
-            type="date"
-            value={dateRange.startDate}
-            onChange={(e) =>
-              setDateRange({ ...dateRange, startDate: e.target.value })
-            }
-          />
-          <span>to</span>
-          <input
-            type="date"
-            value={dateRange.endDate}
-            onChange={(e) =>
-              setDateRange({ ...dateRange, endDate: e.target.value })
-            }
-          />
-          <button className="btn-primary" onClick={handleCustomDateRange}>
-            Apply
-          </button>
-        </div>
-      </div>
+      {error && <div className="ci-error">{error}</div>}
+      {loading && !revenueData && <Loader />}
 
-      {error && <div className="error-message">{error}</div>}
-
-      {/* Revenue Summary Cards */}
       {revenueData && (
-        <div className="stats-grid">
-          <div className="stat-card revenue-card">
-            <h3>Total Revenue</h3>
-            <div className="stat-value">
-              {formatCurrency(revenueData.totalRevenue)}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          {kpis.map(([label, value, sub, icon], i) => (
+            <div key={label} className={`rounded shadow-sm p-6 flex items-start justify-between ${i === 0 ? 'bg-primary text-on-primary' : 'ci-card'}`}>
+              <div>
+                <p className={`ci-label ${i === 0 ? 'text-on-primary/80' : 'text-on-surface-muted'}`}>{label}</p>
+                <p className="font-headline text-section-title tabular-nums mt-1">{value}</p>
+                <p className={`text-body-sm mt-1 ${i === 0 ? 'text-on-primary/80' : 'text-on-surface-muted'}`}>{sub}</p>
+              </div>
+              <span className={`w-12 h-12 rounded flex items-center justify-center ${i === 0 ? 'bg-on-primary/15' : 'bg-surface-subtle text-primary'}`}>
+                <span className="material-symbols-outlined">{icon}</span>
+              </span>
             </div>
-            <div className="stat-label">
-              {revenueData.transactionCount} transactions
-            </div>
-          </div>
-
-          <div className="stat-card occupancy-card">
-            <h3>Occupancy Rate</h3>
-            <div className="stat-value">
-              {occupancyData
-                ? `${occupancyData.occupancyPercentage.toFixed(1)}%`
-                : 'N/A'}
-            </div>
-            <div className="stat-label">
-              {occupancyData
-                ? `${occupancyData.bookedRoomNights} / ${occupancyData.totalRoomNights} room nights`
-                : ''}
-            </div>
-          </div>
-
-          <div className="stat-card services-card">
-            <h3>Top Services Revenue</h3>
-            <div className="stat-value">
-              {topServices.length > 0
-                ? formatCurrency(
-                    topServices.reduce((sum, s) => sum + s.totalRevenue, 0)
-                  )
-                : formatCurrency(0)}
-            </div>
-            <div className="stat-label">
-              {topServices.length} top services
-            </div>
-          </div>
-        </div>
+          ))}
+        </section>
       )}
 
-      {/* Revenue Chart */}
-      {revenueData && revenueData.dailyBreakdown && (
-        <div className="chart-card">
-          <h2>Revenue Trend</h2>
+      {revenueData?.dailyBreakdown && (
+        <ChartCard title="Revenue Trend">
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={revenueData.dailyBreakdown}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip
-                formatter={(value) => formatCurrency(value)}
-                labelFormatter={(label) => `Date: ${label}`}
-              />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey="revenue"
-                stroke="#3498db"
-                strokeWidth={2}
-                name="Revenue"
-              />
+              {grid}
+              <XAxis dataKey="date" {...axis} />
+              <YAxis {...axis} tickFormatter={(v) => formatCurrency(v)} width={80} />
+              <Tooltip {...tooltipStyle} formatter={(value) => formatCurrency(value)} labelFormatter={(label) => `Date: ${label}`} />
+              <Line type="monotone" dataKey="revenue" stroke="#BD0830" strokeWidth={2.5} dot={{ r: 3, fill: '#BD0830' }} name="Revenue" />
             </LineChart>
           </ResponsiveContainer>
-        </div>
+        </ChartCard>
       )}
 
-      {/* Revenue by Payment Method */}
-      {revenueData && revenueData.revenueByMethod && (
-        <div className="chart-card">
-          <h2>Revenue by Payment Method</h2>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={Object.entries(revenueData.revenueByMethod).map(([method, amount]) => ({
-              method: method.toUpperCase(),
-              revenue: amount,
-            }))}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="method" />
-              <YAxis />
-              <Tooltip formatter={(value) => formatCurrency(value)} />
-              <Legend />
-              <Bar dataKey="revenue" fill="#27ae60" name="Revenue" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* Occupancy Chart */}
-      {occupancyData && occupancyData.dailyOccupancy && (
-        <div className="chart-card">
-          <h2>Daily Occupancy Rate</h2>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={occupancyData.dailyOccupancy}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis domain={[0, 100]} />
-              <Tooltip
-                formatter={(value) => `${value.toFixed(1)}%`}
-                labelFormatter={(label) => `Date: ${label}`}
-              />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey="occupancyPercentage"
-                stroke="#e74c3c"
-                strokeWidth={2}
-                name="Occupancy %"
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* Top Services */}
-      {topServices.length > 0 && (
-        <div className="chart-card">
-          <h2>Top Services by Revenue</h2>
-          <div className="services-container">
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart
-                data={topServices.map((service) => ({
-                  name: service.serviceName,
-                  revenue: service.totalRevenue,
-                  quantity: service.totalQuantity,
-                }))}
-                layout="vertical"
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis type="number" />
-                <YAxis dataKey="name" type="category" width={150} />
-                <Tooltip formatter={(value) => formatCurrency(value)} />
-                <Legend />
-                <Bar dataKey="revenue" fill="#9b59b6" name="Revenue" />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {revenueData?.revenueByMethod && (
+          <ChartCard title="Revenue by Payment Method">
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={Object.entries(revenueData.revenueByMethod).map(([method, amount]) => ({ method: method.toUpperCase(), revenue: amount }))}>
+                {grid}
+                <XAxis dataKey="method" {...axis} />
+                <YAxis {...axis} tickFormatter={(v) => formatCurrency(v)} width={80} />
+                <Tooltip {...tooltipStyle} cursor={{ fill: '#F7F7F7' }} formatter={(value) => formatCurrency(value)} />
+                <Bar dataKey="revenue" fill="#1E1E1E" radius={[4, 4, 0, 0]} maxBarSize={56} name="Revenue" />
               </BarChart>
             </ResponsiveContainer>
-          </div>
-          <div className="services-table">
-            <table>
+          </ChartCard>
+        )}
+        {occupancyData?.dailyOccupancy && (
+          <ChartCard title="Daily Occupancy Rate">
+            <ResponsiveContainer width="100%" height={280}>
+              <LineChart data={occupancyData.dailyOccupancy}>
+                {grid}
+                <XAxis dataKey="date" {...axis} />
+                <YAxis domain={[0, 100]} {...axis} tickFormatter={(v) => `${v}%`} />
+                <Tooltip {...tooltipStyle} formatter={(value) => `${value.toFixed(1)}%`} labelFormatter={(label) => `Date: ${label}`} />
+                <Line type="monotone" dataKey="occupancyPercentage" stroke="#E8334A" strokeWidth={2.5} dot={false} name="Occupancy %" />
+              </LineChart>
+            </ResponsiveContainer>
+          </ChartCard>
+        )}
+      </div>
+
+      {topServices.length > 0 && (
+        <ChartCard title="Top Services by Revenue">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={topServices.map((service) => ({ name: service.serviceName, revenue: service.totalRevenue }))} layout="vertical">
+                <CartesianGrid stroke="#E5E5E5" horizontal={false} />
+                <XAxis type="number" {...axis} tickFormatter={(v) => formatCurrency(v)} />
+                <YAxis dataKey="name" type="category" width={150} {...axis} />
+                <Tooltip {...tooltipStyle} cursor={{ fill: '#F7F7F7' }} formatter={(value) => formatCurrency(value)} />
+                <Bar dataKey="revenue" fill="#BD0830" radius={[0, 4, 4, 0]} maxBarSize={28} name="Revenue" />
+              </BarChart>
+            </ResponsiveContainer>
+            <table className="w-full">
               <thead>
                 <tr>
-                  <th>Service</th>
-                  <th>Unit Price</th>
-                  <th>Total Quantity</th>
-                  <th>Total Revenue</th>
+                  <th className="ci-th">Service</th>
+                  <th className="ci-th text-right">Unit Price</th>
+                  <th className="ci-th text-right">Quantity</th>
+                  <th className="ci-th text-right">Revenue</th>
                 </tr>
               </thead>
               <tbody>
                 {topServices.map((service) => (
                   <tr key={service.serviceId}>
-                    <td>{service.serviceName}</td>
-                    <td>{formatCurrency(service.unitPrice)}</td>
-                    <td>{service.totalQuantity}</td>
-                    <td className="revenue-cell">
-                      {formatCurrency(service.totalRevenue)}
-                    </td>
+                    <td className="ci-td">{service.serviceName}</td>
+                    <td className="ci-td text-right tabular-nums">{formatCurrency(service.unitPrice)}</td>
+                    <td className="ci-td text-right tabular-nums">{service.totalQuantity}</td>
+                    <td className="ci-td text-right tabular-nums font-medium text-primary">{formatCurrency(service.totalRevenue)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </ChartCard>
       )}
-    </div>
+    </PageShell>
   );
 };
 

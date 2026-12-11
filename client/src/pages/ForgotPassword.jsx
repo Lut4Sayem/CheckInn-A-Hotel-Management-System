@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
-import "./Auth.css";
+import AuthLayout, { Field } from "../components/AuthLayout";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -31,39 +31,21 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h2 className="auth-title">Forgot password</h2>
-
-        {msg && (
-          <div style={{ padding: 10, background: "#e7f7ee", marginBottom: 10 }}>
-            {msg}
-          </div>
-        )}
-        {err && <div className="auth-error">{err}</div>}
-
-        <form onSubmit={submit} className="auth-form">
-          <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="Enter your registered email"
-            />
-          </div>
-
-          <button className="auth-button" disabled={loading}>
-            {loading ? "Sending..." : "Send reset token"}
-          </button>
-        </form>
-
-        <p className="auth-footer">
-          Already have a reset token? <a href="/reset-password">Reset password</a>
+    <AuthLayout hero="Forgot password?" title="Forgot Password" subtitle="Enter your email and we will send you a reset token.">
+      <form onSubmit={submit} className="space-y-5">
+        {msg && <div className="ci-success">{msg}</div>}
+        {err && <div className="ci-error">{err}</div>}
+        <Field label="Email" icon="mail">
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="Enter your registered email" className="w-full rounded border border-outline-strong bg-surface pl-10 pr-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />
+        </Field>
+        <button className="ci-btn w-full" disabled={loading}>
+          {loading ? "Sending..." : "Send reset token"}
+        </button>
+        <p className="text-center text-body-sm text-on-surface-muted pt-1">
+          Already have a reset token? <Link to="/reset-password" className="text-primary font-medium hover:underline">Reset password</Link>
         </p>
-      </div>
-    </div>
+      </form>
+    </AuthLayout>
   );
 };
 

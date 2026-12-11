@@ -4,9 +4,11 @@
  */
 
 import express from 'express';
+import { rateLimiter } from '../middleware/rateLimiter.js';
 import {
   register,
   login,
+  demoLogin,
   logout,
   refreshToken,
   requestPasswordReset,
@@ -20,14 +22,17 @@ const router = express.Router();
  * @desc Register a new user
  * @access Public
  */
-router.post('/register', register);
+const authLimiter = rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 20 });
+
+router.post('/register', authLimiter, register);
 
 /**
  * @route POST /api/auth/login
  * @desc Login user
  * @access Public
  */
-router.post('/login', login);
+router.post('/login', authLimiter, login);
+router.post('/demo-login', authLimiter, demoLogin);
 
 /**
  * @route POST /api/auth/logout
@@ -48,7 +53,7 @@ router.post('/refresh-token', refreshToken);
  * @desc Request password reset
  * @access Public
  */
-router.post('/request-password-reset', requestPasswordReset);
+router.post('/request-password-reset', authLimiter, requestPasswordReset);
 
 /**
  * @route POST /api/auth/reset-password

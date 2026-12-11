@@ -2,14 +2,12 @@
  * @fileoverview Admin dashboard page
  * @module pages/AdminDashboard
  */
-import '../styles/Theme.css';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
-import Loader from '../components/Loader';
+import PageShell, { SectionTitle } from '../components/PageShell';
 import formatCurrency from '../utils/formatCurrency';
-import './Dashboard.css';
 
 const AdminDashboard = () => {
   const { user } = useAuth();
@@ -42,115 +40,63 @@ const AdminDashboard = () => {
     }
   }, [user]);
 
+  const statCards = [
+    ['Total Users', stats?.totalUsers ?? 0, 'group'],
+    ['Total Rooms', stats?.totalRooms ?? 0, 'bed'],
+    ['Active Bookings', stats?.activeBookings ?? 0, 'event_available'],
+    ['Total Revenue', formatCurrency(stats?.totalRevenue ?? 0), 'payments'],
+  ];
+
+  const tiles = [
+    ['/admin/rooms', '/images/executive-suite.jpg', 'Rooms & Inventory', 'Add, edit and price rooms'],
+    ['/admin/bookings', '/images/double-room.jpg', 'Bookings', 'Today & upcoming stays'],
+    ['/admin/users', '/images/lobby-concierge.jpg', 'Users & Staff', 'Accounts and roles'],
+    ['/admin/payments', '/images/signature-dining.jpg', 'Payments', 'Billing summary'],
+    ['/admin/reports', '/images/hero-dusk-resort.jpg', 'Reports', 'Revenue & occupancy'],
+    ['/admin/services', '/images/spa-lounge.jpg', 'Services', 'Spa, dining & extras'],
+    ['/admin/feedback', '/images/event-gala.jpg', 'Feedback', 'Guest reviews'],
+    ['/admin/settings', '/images/pool-evening.jpg', 'Settings', 'Hotel configuration'],
+  ];
+
   return (
-    <div className="app-page">
-      <header className="page-header">
-        <div>
-         <h1 className="page-title">admin dashboard</h1>
-         <p className="page-subtitle">welcome, {user?.name || "admin"} — manage rooms, bookings, and guests.</p>
-        </div>
+    <PageShell title="Admin Dashboard" image="/images/hero-dusk-resort.jpg">
+      {error && <div className="ci-error">{error}</div>}
 
-        <div className="page-actions">
-         <Link className="btn-primary" to="/admin/rooms">manage rooms</Link>
-         <Link className="btn-secondary" to="/admin/bookings">view bookings</Link>
-        </div>
-      </header>
-
-      <section className="page-content">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px', marginBottom: '18px' }}>
-        <div className="card">
-          <div className="card-body" style={{ textAlign: 'center' }}>
-            <div style={{ color: '#0f2c44', fontWeight: 800, textTransform: 'capitalize', fontSize: '12px', opacity: 0.9 }}>total users</div>
-            <div style={{ marginTop: '10px', fontSize: '38px', fontWeight: 900, color: '#0b1b2a' }}>{stats?.totalUsers ?? 0}</div>
-            <div style={{ marginTop: '6px', color: '#2b3b4a', fontSize: '12px', textTransform: 'capitalize', opacity: 0.9 }}>admins • staff • customers</div>
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        {statCards.map(([label, value, icon], i) => (
+          <div key={label} className={`rounded shadow-sm p-6 flex items-center justify-between ${i === 0 ? 'bg-primary text-on-primary' : 'ci-card'}`}>
+            <div>
+              <p className={`ci-label ${i === 0 ? 'text-on-primary/80' : 'text-on-surface-muted'}`}>{label}</p>
+              <p className="font-headline text-section-title tabular-nums mt-1">{loading ? '…' : value}</p>
+            </div>
+            <span className={`w-12 h-12 rounded flex items-center justify-center ${i === 0 ? 'bg-on-primary/15' : 'bg-surface-subtle text-primary'}`}>
+              <span className="material-symbols-outlined">{icon}</span>
+            </span>
           </div>
-        </div>
+        ))}
+      </section>
 
-        <div className="card">
-          <div className="card-body" style={{ textAlign: 'center' }}>
-            <div style={{ color: '#0f2c44', fontWeight: 800, textTransform: 'capitalize', fontSize: '12px', opacity: 0.9 }}>total rooms</div>
-            <div style={{ marginTop: '10px', fontSize: '38px', fontWeight: 900, color: '#0b1b2a' }}>{stats?.totalRooms ?? 0}</div>
-            <div style={{ marginTop: '6px', color: '#2b3b4a', fontSize: '12px', textTransform: 'capitalize', opacity: 0.9 }}>inventory overview</div>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-body" style={{ textAlign: 'center' }}>
-            <div style={{ color: '#0f2c44', fontWeight: 800, textTransform: 'capitalize', fontSize: '12px', opacity: 0.9 }}>active bookings</div>
-            <div style={{ marginTop: '10px', fontSize: '38px', fontWeight: 900, color: '#0b1b2a' }}>{stats?.activeBookings ?? 0}</div>
-            <div style={{ marginTop: '6px', color: '#2b3b4a', fontSize: '12px', textTransform: 'capitalize', opacity: 0.9 }}>today & upcoming</div>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-body" style={{ textAlign: 'center' }}>
-            <div style={{ color: '#0f2c44', fontWeight: 800, textTransform: 'capitalize', fontSize: '12px', opacity: 0.9 }}>total revenue</div>
-            <div style={{ marginTop: '10px', fontSize: '38px', fontWeight: 900, color: '#0b1b2a' }}>{formatCurrency(stats?.totalRevenue ?? 0)}</div>
-            <div style={{ marginTop: '6px', color: '#2b3b4a', fontSize: '12px', textTransform: 'capitalize', opacity: 0.9 }}>billing summary</div>
-          </div>
-        </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>👥</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>user management</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>manage admins, staff, and customers.</div>
-    <Link className="btn-primary" to="/admin/users" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>🛏️</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>rooms & inventory</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>add rooms, types, pricing, and status.</div>
-    <Link className="btn-primary" to="/admin/rooms" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>📅</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>bookings</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>monitor reservations across the system.</div>
-    <Link className="btn-primary" to="/admin/bookings" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>💬</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>feedback</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>reply to customer feedback & requests.</div>
-    <Link className="btn-primary" to="/admin/feedback" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>📊</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>revenue reports</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>view revenue, occupancy, and analytics.</div>
-    <Link className="btn-primary" to="/admin/reports" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>💰</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>payments</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>view all payment transactions and history.</div>
-    <Link className="btn-primary" to="/admin/payments" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>⚙️</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>settings</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>configure system settings and notifications.</div>
-    <Link className="btn-primary" to="/admin/settings" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
-
-  <div className="card-glass">
-    <div style={{ fontSize: '22px', width: '42px', height: '42px', display: 'grid', placeItems: 'center', borderRadius: '12px', background: 'rgba(212,175,55,0.18)', border: '1px solid rgba(212,175,55,0.25)' }}>🔧</div>
-    <div style={{ marginTop: '12px', fontWeight: 900, textTransform: 'capitalize', fontSize: '16px' }}>services</div>
-    <div style={{ marginTop: '6px', color: 'rgba(255,255,255,0.82)', fontSize: '13px', lineHeight: '1.5', textTransform: 'capitalize' }}>manage additional services (laundry, meals, etc.).</div>
-    <Link className="btn-primary" to="/admin/services" style={{ display: 'inline-block', marginTop: '10px', fontSize: '12px', padding: '8px 12px' }}>open</Link>
-  </div>
+      <section>
+        <SectionTitle>Manage Your Hotel</SectionTitle>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {tiles.map(([to, img, title, text]) => (
+            <Link key={to} to={to} className="group relative rounded shadow-md overflow-hidden h-52 flex items-end">
+              <img src={img} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <div className="absolute inset-0 bg-gradient-to-t from-charcoal/90 via-charcoal/30 to-transparent" />
+              <div className="relative p-5 w-full flex items-end justify-between text-on-charcoal">
+                <div>
+                  <h3 className="font-headline text-title-sm uppercase">{title}</h3>
+                  <p className="text-body-sm text-on-charcoal/80">{text}</p>
+                </div>
+                <span className="w-9 h-9 rounded-full bg-primary flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined">arrow_forward</span>
+                </span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
-    </div>
-
+    </PageShell>
   );
 };
 

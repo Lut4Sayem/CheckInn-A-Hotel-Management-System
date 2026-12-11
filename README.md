@@ -77,6 +77,10 @@ EMAIL_PASS=your-app-password
 EMAIL_FROM=your-email@gmail.com
 ```
 
+**Demo buttons**: the sign-in page has Guest / Staff / Admin buttons that open demo accounts (created on first use, with sample bookings rebuilt once a day). Demo accounts cannot change their password or be edited, deactivated or deleted. Set `DEMO_MODE=false` to turn this off.
+
+**Email (optional)**: without the `EMAIL_*` values the app still runs, but no emails are sent (password-reset tokens are printed in the API terminal in development). With Gmail: turn on 2-Step Verification, create an App Password at https://myaccount.google.com/apppasswords, and use it as `EMAIL_PASS`.
+
 **Note for Production**: 
 - Use HTTPS URLs for `CORS_ORIGIN` and `FRONTEND_URL` in production
 - Deploy behind a reverse proxy (Nginx, Apache) with SSL certificates

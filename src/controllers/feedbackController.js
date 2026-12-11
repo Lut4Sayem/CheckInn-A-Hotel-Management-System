@@ -59,7 +59,7 @@ export const createFeedback = async (req, res, next) => {
     // Populate customer details
     await feedback.populate('customer', 'name email');
     if (bookingId) {
-      await feedback.populate('booking', 'room checkInDate checkOutDate');
+      await feedback.populate({ path: 'booking', select: 'room checkInDate checkOutDate', populate: { path: 'room', select: 'code type' } });
     }
 
     res.status(201).json(
@@ -112,7 +112,7 @@ export const listFeedback = async (req, res, next) => {
 
     const feedbacks = await Feedback.find(filter)
       .populate('customer', 'name email')
-      .populate('booking', 'room checkInDate checkOutDate')
+      .populate({ path: 'booking', select: 'room checkInDate checkOutDate', populate: { path: 'room', select: 'code type' } })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum);
@@ -146,7 +146,7 @@ export const getMyFeedback = async (req, res, next) => {
     const userId = req.user.id;
 
     const feedbacks = await Feedback.find({ customer: userId })
-      .populate('booking', 'room checkInDate checkOutDate')
+      .populate({ path: 'booking', select: 'room checkInDate checkOutDate', populate: { path: 'room', select: 'code type' } })
       .sort({ createdAt: -1 });
 
     res.status(200).json(
@@ -187,7 +187,7 @@ export const respondToFeedback = async (req, res, next) => {
     // Populate details
     await feedback.populate('customer', 'name email');
     if (feedback.booking) {
-      await feedback.populate('booking', 'room checkInDate checkOutDate');
+      await feedback.populate({ path: 'booking', select: 'room checkInDate checkOutDate', populate: { path: 'room', select: 'code type' } });
     }
 
     res.status(200).json(

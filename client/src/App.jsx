@@ -5,8 +5,8 @@
 
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
+import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import AdminDashboard from './pages/AdminDashboard';
@@ -33,14 +33,12 @@ import CustomerFeedbackPage from './pages/CustomerFeedbackPage';
 import NotFound from './pages/NotFound';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
-import './App.css';
+import ProfilePage from './pages/ProfilePage';
 
 const App = () => {
   return (
     <Router>
-      <div className="app">
-        <Navbar />
-        <main className="app-main">
+      <>
           <Routes>
             {/* Public routes */}
             <Route path="/login" element={<Login />} />
@@ -148,6 +146,15 @@ const App = () => {
               }
             />
 
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute allowedRoles={['customer', 'staff', 'admin']}>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Customer routes */}
             <Route
               path="/customer/rooms"
@@ -217,13 +224,12 @@ const App = () => {
             />
 
             {/* Root redirect */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/" element={<Home />} />
 
             {/* 404 route */}
             <Route path="*" element={<NotFound />} />
           </Routes>
-        </main>
-      </div>
+      </>
     </Router>
   );
 };

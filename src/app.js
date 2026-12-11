@@ -17,9 +17,13 @@ dotenv.config();
 
 const app = express();
 
+// Behind Vercel's proxy: use the visitor's IP (for the rate limiter), not the proxy's
+app.set('trust proxy', 1);
+
 
 app.use(cors({
-  origin: ["http://localhost:3000"],
+  // README documents CORS_ORIGIN; comma-separate several origins
+  origin: (process.env.CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:3000').split(',').map((o) => o.trim()),
   credentials: true
 }));
 
@@ -35,7 +39,7 @@ app.use(cookieParser());
 app.use(sanitizeInput);
 
 // Rate limiting (apply to all routes except health check)
-app.use(rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 100 }));
+app.use(rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 1000 }));
 
 // Routes
 app.use('/api', routes);

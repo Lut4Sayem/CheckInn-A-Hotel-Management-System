@@ -95,8 +95,9 @@ export const generateInvoiceForBooking = async (req, res, next) => {
         })),
       ],
       totals: {
-        subtotal: billingDetails.totalCost,
-        tax: 0, // Can be added later if needed
+        subtotal: billingDetails.subtotal,
+        taxRate: billingDetails.taxRate,
+        tax: billingDetails.taxAmount,
         total: billingDetails.totalCost,
       },
       paymentSummary: {
@@ -129,6 +130,10 @@ export const generateInvoiceForBooking = async (req, res, next) => {
  * @param {import('express').Response} res - Express response object
  * @param {import('express').NextFunction} next - Express next function
  */
+
+// Only approved, in-house or finished stays can take payments
+const PAYABLE_STATUSES = ['approved', 'checked_in', 'checked_out'];
+
 export const recordPayment = async (req, res, next) => {
   try {
     const { bookingId } = req.params;
@@ -167,11 +172,16 @@ export const recordPayment = async (req, res, next) => {
       );
     }
 
-    // Customers can only use online payment methods (but staff/admin can use all methods)
-    // Note: Local payment methods (bkash, rocket, nagad, bank) are typically used by staff at checkout
-    if (userRole === 'customer' && !['online', 'sslcommerz'].includes(paymentMethod)) {
+    // Payments are recorded by the front desk; a customer must not be able to mark their own booking as paid
+    if (userRole === 'customer') {
+      return res.status(403).json(
+        errorResponse('Payments are recorded by hotel staff', null, 403)
+      );
+    }
+
+    if (!PAYABLE_STATUSES.includes(booking.status)) {
       return res.status(400).json(
-        errorResponse('Customers can only use online payment methods (online or sslcommerz)', null, 400)
+        errorResponse(`Cannot take payment for a ${booking.status} booking`, null, 400)
       );
     }
 
@@ -295,6 +305,12 @@ export const initiateSslcommerzPayment = async (req, res, next) => {
       return res.status(403).json(errorResponse('You can only pay for your own bookings', null, 403));
     }
 
+    if (!PAYABLE_STATUSES.includes(booking.status)) {
+      return res.status(400).json(
+        errorResponse(`Cannot pay for a ${booking.status} booking`, null, 400)
+      );
+    }
+
     // Calculate balance due
     const billingDetails = await calculateBookingTotal(booking);
     const totalPaid = await getTotalPaid(bookingId);
@@ -404,9 +420,15 @@ export const payWithLocalMethod = async (req, res, next) => {
       return res.status(404).json(errorResponse('Booking not found', null, 404));
     }
 
-    // Authorization check: customers can only pay for their own bookings
-    if (userRole === 'customer' && booking.guest?._id?.toString() !== userId) {
-      return res.status(403).json(errorResponse('You can only pay for your own bookings', null, 403));
+    // Local methods are confirmed in person, so only staff/admin can record them as paid
+    if (userRole === 'customer') {
+      return res.status(403).json(errorResponse('Payments are recorded by hotel staff', null, 403));
+    }
+
+    if (!PAYABLE_STATUSES.includes(booking.status)) {
+      return res.status(400).json(
+        errorResponse(`Cannot take payment for a ${booking.status} booking`, null, 400)
+      );
     }
 
     // Calculate balance due
@@ -612,20 +634,55 @@ export const sslcommerzMockPayment = async (req, res, next) => {
  * NOTE: For production, you should verify payment with SSLCommerz validation API.
  */
 export const sslcommerzSuccess = async (req, res, next) => {
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   try {
     const tran_id = req.body?.tran_id || req.query?.tran_id;
-    if (tran_id) {
-      await Payment.findOneAndUpdate(
-        { transactionId: tran_id },
-        { status: 'paid' },
-        { new: true }
-      );
+    const payment = tran_id
+      ? await Payment.findOne({ transactionId: tran_id, paymentMethod: 'sslcommerz', status: 'pending' })
+      : null;
+
+    if (!payment || !(await isSslcommerzPaymentValid(req, payment))) {
+      return res.redirect(`${frontendUrl}/customer/bookings?payment=failed`);
     }
-    // Redirect to frontend with success message
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+
+    payment.status = 'paid';
+    payment.paidAt = new Date();
+    await payment.save();
+
     res.redirect(`${frontendUrl}/customer/bookings?payment=success`);
   } catch (error) {
     next(error);
+  }
+};
+
+/**
+ * The success URL is public, so never trust it alone. With real credentials, ask SSLCommerz
+ * to validate val_id and check it matches this transaction and amount. Without credentials
+ * (local development) the mock payment page is the only way to reach it, so it is accepted.
+ */
+const isSslcommerzPaymentValid = async (req, payment) => {
+  const store_id = process.env.SSLCOMMERZ_STORE_ID;
+  const store_passwd = process.env.SSLCOMMERZ_STORE_PASSWORD;
+  if (!store_id || !store_passwd) {
+    return process.env.NODE_ENV !== 'production';
+  }
+
+  const val_id = req.body?.val_id || req.query?.val_id;
+  if (!val_id) return false;
+
+  const host = (process.env.SSLCOMMERZ_MODE || 'sandbox').toLowerCase() === 'live'
+    ? 'https://securepay.sslcommerz.com'
+    : 'https://sandbox.sslcommerz.com';
+  const params = new URLSearchParams({ val_id, store_id, store_passwd, format: 'json' });
+  try {
+    const response = await fetch(`${host}/validator/api/validationserverAPI.php?${params}`);
+    const data = await response.json();
+    return ['VALID', 'VALIDATED'].includes(data.status)
+      && data.tran_id === payment.transactionId
+      && Number(data.amount) >= payment.amount;
+  } catch (err) {
+    console.error('SSLCommerz validation failed:', err.message);
+    return false;
   }
 };
 
@@ -634,7 +691,7 @@ export const sslcommerzFail = async (req, res, next) => {
     const tran_id = req.body?.tran_id || req.query?.tran_id;
     if (tran_id) {
       await Payment.findOneAndUpdate(
-        { transactionId: tran_id },
+        { transactionId: tran_id, paymentMethod: 'sslcommerz', status: 'pending' },
         { status: 'failed' },
         { new: true }
       );
@@ -652,8 +709,8 @@ export const sslcommerzCancel = async (req, res, next) => {
     const tran_id = req.body?.tran_id || req.query?.tran_id;
     if (tran_id) {
       await Payment.findOneAndUpdate(
-        { transactionId: tran_id },
-        { status: 'cancelled' },
+        { transactionId: tran_id, paymentMethod: 'sslcommerz', status: 'pending' },
+        { status: 'failed' },
         { new: true }
       );
     }

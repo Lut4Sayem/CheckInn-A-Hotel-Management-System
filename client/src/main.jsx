@@ -4,9 +4,11 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
 import './index.css';
-import './styles/shared.css';
+import api from './services/api';
+import { loadHotelSettings } from './utils/formatCurrency';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+// Currency symbol, tax rate and check-in/out times come from admin Settings
+loadHotelSettings(api).finally(() => ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AuthProvider>
       <NotificationProvider>
@@ -14,5 +16,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       </NotificationProvider>
     </AuthProvider>
   </React.StrictMode>
-);
-
+));

@@ -11,6 +11,8 @@ import {
   updateUserRole,
   updateUserStatus,
   getSettings,
+  updateUserDetails,
+  deleteUser,
   updateSettings,
   createStaff,
   listStaff,
@@ -48,6 +50,8 @@ router.patch('/users/:id/role', protect, authorize('admin'), updateUserRole);
  * @access Private (Admin only)
  */
 router.patch('/users/:id/status', protect, authorize('admin'), updateUserStatus);
+router.patch('/users/:id', protect, authorize('admin'), updateUserDetails);
+router.delete('/users/:id', protect, authorize('admin'), deleteUser);
 
 /**
  * @route GET /api/admin/settings

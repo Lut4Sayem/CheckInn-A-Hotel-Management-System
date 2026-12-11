@@ -38,11 +38,17 @@ export const calculateBookingTotal = async (booking) => {
     };
   });
 
-  const totalCost = roomCost + servicesCost;
+  const subtotal = roomCost + servicesCost;
+  const taxRate = booking.taxRate || 0;
+  const taxAmount = Math.round(subtotal * taxRate) / 100;
+  const totalCost = subtotal + taxAmount;
 
   return {
     roomCost,
     servicesCost,
+    subtotal,
+    taxRate,
+    taxAmount,
     totalCost,
     serviceItems,
   };

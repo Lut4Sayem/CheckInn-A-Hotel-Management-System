@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
-import "./Auth.css";
+import AuthLayout, { Field } from "../components/AuthLayout";
 
 const ResetPassword = () => {
   const [token, setToken] = useState("");
@@ -26,37 +26,24 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-card">
-        <h2 className="auth-title">Reset password</h2>
-        {msg && <div style={{padding:10, background:"#e7f7ee", marginBottom:10}}>{msg}</div>}
-        {err && <div className="auth-error">{err}</div>}
-        <form onSubmit={submit} className="auth-form">
-          <div className="form-group">
-            <label>Reset token</label>
-            <input
-              value={token}
-              onChange={(e)=>setToken(e.target.value)}
-              required
-              placeholder="Paste token from email"
-            />
-          </div>
-          <div className="form-group">
-            <label>New password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e)=>setPassword(e.target.value)}
-              required
-              placeholder="Enter new password"
-            />
-          </div>
-          <button className="auth-button" disabled={loading}>
-            {loading ? "Resetting..." : "Reset password"}
-          </button>
-        </form>
-      </div>
-    </div>
+    <AuthLayout hero="Set new password" title="Reset Password" subtitle="Paste the token from your email and choose a new password." tabs={false}>
+      <form onSubmit={submit} className="space-y-4">
+        {msg && <div className="ci-success">{msg}</div>}
+        {err && <div className="ci-error">{err}</div>}
+        <Field label="Reset Token" icon="key">
+          <input value={token} onChange={(e) => setToken(e.target.value)} required placeholder="Paste token from email" className="w-full rounded border border-outline-strong bg-surface pl-10 pr-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />
+        </Field>
+        <Field label="New Password" icon="lock">
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Enter new password" className="w-full rounded border border-outline-strong bg-surface pl-10 pr-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary" />
+        </Field>
+        <button className="ci-btn w-full" disabled={loading}>
+          {loading ? "Resetting..." : "Update Password"}
+        </button>
+        <p className="text-center text-body-sm text-on-surface-muted pt-1">
+          <Link to="/login" className="text-primary hover:underline">Back to Sign in</Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 };
 

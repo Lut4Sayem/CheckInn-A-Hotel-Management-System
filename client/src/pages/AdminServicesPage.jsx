@@ -4,13 +4,12 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import '../styles/Theme.css';
-import './AdminServicesPage.css';
+import PageShell, { StatusChip, FormField, EmptyState } from '../components/PageShell';
+import { getServiceImage } from '../utils/roomImages';
 
 const AdminServicesPage = () => {
   const { user } = useAuth();
@@ -35,7 +34,7 @@ const AdminServicesPage = () => {
   const fetchServices = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/services');
+      const response = await api.get('/services?limit=100');
       setServices(response.data.data.services || []);
       setError('');
     } catch (err) {
@@ -121,162 +120,77 @@ const AdminServicesPage = () => {
   };
 
   if (user?.role !== 'admin') {
-    return <div className="admin-only">Admin access required</div>;
+    return <PageShell title="Services"><div className="ci-error">Admin access required</div></PageShell>;
   }
 
-  if (loading) {
-    return <Loader />;
-  }
 
   return (
-    <div className="app-page">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">service management</h1>
-          <p className="page-subtitle">manage additional services (laundry, meals, etc.).</p>
-        </div>
-        <div className="page-actions">
-          <button
-            className="btn-primary"
-            onClick={() => setShowForm(true)}
-            disabled={showForm}
-          >
-            add new service
-          </button>
-          <Link className="btn-secondary" to="/admin/dashboard">
-            back to dashboard
-          </Link>
-        </div>
-      </header>
+    <PageShell title="Service Management" image="/images/spa-lounge.jpg">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-body-md text-on-surface-muted">Manage additional services such as laundry, meals and spa.</p>
+        <button className="ci-btn-sm" onClick={() => setShowForm(true)} disabled={showForm}>
+          <span className="material-symbols-outlined">add</span>
+          Add New Service
+        </button>
+      </div>
 
-      <section className="page-content">
-        {error && <div className="error-message">{error}</div>}
+      {error && <div className="ci-error">{error}</div>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className={showForm ? 'lg:col-span-8' : 'lg:col-span-12'}>
+          {loading ? (
+            <Loader />
+          ) : services.length === 0 ? (
+            <EmptyState>No services found. Create your first service!</EmptyState>
+          ) : (
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${showForm ? '' : 'lg:grid-cols-4'} gap-6`}>
+              {services.map((service) => (
+                <article key={service._id || service.id} className="ci-card shadow-md overflow-hidden flex flex-col">
+                  <div className="relative">
+                    <img src={getServiceImage(service.name)} alt="" className="w-full h-40 object-cover" />
+                    <span className="absolute top-3 left-3"><StatusChip status={service.isActive ? 'active' : 'inactive'} /></span>
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col gap-2">
+                    <h3 className="font-headline text-title-sm uppercase">{service.name}</h3>
+                    {service.description && <p className="text-body-sm text-on-surface-muted">{service.description}</p>}
+                    <p className="font-headline text-headline-md text-primary tabular-nums">{formatCurrency(service.price)}</p>
+                    <div className="flex gap-2 mt-auto pt-3 border-t border-outline">
+                      <button className="ci-btn-sm flex-1" onClick={() => handleEdit(service)}>Edit</button>
+                      <button className="ci-btn-ghost flex-1" onClick={() => handleDelete(service._id || service.id)}>Delete</button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
 
         {showForm && (
-          <div className="card">
-            <div className="card-header">{editingService ? 'Edit Service' : 'Create New Service'}</div>
-            <div className="card-body">
-          <h2>{editingService ? 'Edit Service' : 'Create New Service'}</h2>
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>Service Name *</label>
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleInputChange}
-                required
-                placeholder="e.g., Room Service"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Description</label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleInputChange}
-                rows="3"
-                placeholder="Service description"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Price *</label>
-              <input
-                type="number"
-                name="price"
-                value={formData.price}
-                onChange={handleInputChange}
-                required
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-              />
-            </div>
-
-            <div className="form-group checkbox-group">
-              <label>
-                <input
-                  type="checkbox"
-                  name="isActive"
-                  checked={formData.isActive}
-                  onChange={handleInputChange}
-                />
+          <aside className="lg:col-span-4 ci-card shadow-lg p-6 lg:sticky lg:top-6">
+            <h2 className="font-headline text-headline-md mb-5">{editingService ? 'Edit Service' : 'Create New Service'}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <FormField label="Service Name *">
+                <input type="text" name="name" value={formData.name} onChange={handleInputChange} required placeholder="e.g., Room Service" className="ci-input" />
+              </FormField>
+              <FormField label="Description">
+                <textarea name="description" value={formData.description} onChange={handleInputChange} rows="3" placeholder="Service description" className="ci-input" />
+              </FormField>
+              <FormField label="Price *">
+                <input type="number" name="price" value={formData.price} onChange={handleInputChange} required min="0" step="0.01" placeholder="0.00" className="ci-input" />
+              </FormField>
+              <label className="inline-flex items-center gap-2 text-body-md">
+                <input type="checkbox" name="isActive" checked={formData.isActive} onChange={handleInputChange} className="rounded border-outline-strong text-primary focus:ring-primary" />
                 Active
               </label>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
-              <button type="submit" className="btn-primary">
-                {editingService ? 'Update Service' : 'Create Service'}
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={handleCancel}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-            </div>
-          </div>
-        )}
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '18px' }}>
-        {services.length === 0 ? (
-          <div className="card" style={{ gridColumn: '1 / -1', textAlign: 'center' }}>
-            <div className="card-body">
-              <p className="empty-state">No services found. Create your first service!</p>
-            </div>
-          </div>
-        ) : (
-          services.map((service) => (
-            <div key={service._id || service.id} className="card">
-              <div className="card-body">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <h3 style={{ margin: 0, fontWeight: 900, textTransform: 'capitalize', color: '#0b1b2a' }}>{service.name}</h3>
-                  <span
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontWeight: 800,
-                      background: service.isActive ? 'rgba(39,174,96,0.16)' : 'rgba(231,76,60,0.16)',
-                      color: service.isActive ? '#27ae60' : '#e74c3c'
-                    }}
-                  >
-                    {service.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
-                {service.description && (
-                  <p style={{ margin: '8px 0', color: '#0b1b2a', fontSize: '14px' }}>{service.description}</p>
-                )}
-                <div style={{ margin: '12px 0', fontWeight: 900, fontSize: '18px', color: '#0b1b2a' }}>{formatCurrency(service.price)}</div>
-                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                  <button
-                    className="btn-primary"
-                    onClick={() => handleEdit(service)}
-                    style={{ fontSize: '14px', padding: '8px 12px' }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="btn-danger"
-                    onClick={() => handleDelete(service._id || service.id)}
-                    style={{ fontSize: '14px', padding: '8px 12px' }}
-                  >
-                    Delete
-                  </button>
-                </div>
+              <div className="flex gap-3 pt-2">
+                <button type="submit" className="ci-btn flex-1">{editingService ? 'Update Service' : 'Create Service'}</button>
+                <button type="button" className="ci-btn-ghost" onClick={handleCancel}>Cancel</button>
               </div>
-            </div>
-          ))
+            </form>
+          </aside>
         )}
-        </div>
-      </section>
-    </div>
+      </div>
+    </PageShell>
   );
 };
 

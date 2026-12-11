@@ -8,6 +8,7 @@ import { successResponse, errorResponse } from '../utils/ApiResponse.js';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/jwtToken.js';
 import { generateResetToken, hashResetToken } from '../utils/generateToken.js';
 import { sendPasswordResetToken } from '../utils/emailService.js';
+import { getDemoUser, isDemoEnabled, isDemoUser } from '../services/demoService.js';
 
 /**
  * @typedef {Object} RegisterRequest
@@ -25,7 +26,7 @@ import { sendPasswordResetToken } from '../utils/emailService.js';
  */
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
 
     // Validation
     if (!name || !email || !password) {
@@ -42,26 +43,13 @@ export const register = async (req, res, next) => {
       );
     }
 
-    // Restrict registration to customer and staff only (admin cannot be registered via public endpoint)
-    if (role && role === 'admin') {
-      return res.status(400).json(
-        errorResponse('Admin role cannot be registered via public registration', null, 400)
-      );
-    }
-
-    // Validate role if provided
-    if (role && !['staff', 'customer'].includes(role)) {
-      return res.status(400).json(
-        errorResponse('Invalid role. Must be staff or customer', null, 400)
-      );
-    }
 
     // Create user (default to customer if no role provided)
     const user = await User.create({
       name,
       email: email.toLowerCase(),
       password,
-      role: role || 'customer',
+      role: 'customer', // staff accounts are created by an admin
     });
 
     // Generate tokens
@@ -103,6 +91,41 @@ export const register = async (req, res, next) => {
  * @param {import('express').Response} res - Express response object
  * @param {import('express').NextFunction} next - Express next function
  */
+/** Issue tokens (refresh token in an HTTP-only cookie) and send the user */
+const sendLoginResponse = (res, user) => {
+  const accessToken = generateAccessToken(user._id);
+  const refreshToken = generateRefreshToken(user._id);
+
+  res.cookie('refreshToken', refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  });
+
+  res.status(200).json(
+    successResponse('Login successful', { user: publicUser(user), accessToken }, 200)
+  );
+};
+
+/**
+ * One-click sign-in to a demo account (customer, staff or admin) for portfolio visitors
+ */
+export const demoLogin = async (req, res, next) => {
+  try {
+    if (!isDemoEnabled()) {
+      return res.status(404).json(errorResponse('Demo mode is turned off', null, 404));
+    }
+    const user = await getDemoUser(req.body?.role);
+    if (!user) {
+      return res.status(400).json(errorResponse('Role must be customer, staff or admin', null, 400));
+    }
+    sendLoginResponse(res, user);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -138,34 +161,7 @@ export const login = async (req, res, next) => {
       );
     }
 
-    // Generate tokens
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
-
-    // Set refresh token as HTTP-only cookie
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-
-    // Remove password from response
-    const userData = {
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-    };
-
-    res.status(200).json(
-      successResponse('Login successful', {
-        user: userData,
-        accessToken,
-      }, 200)
-    );
+    sendLoginResponse(res, user);
   } catch (error) {
     next(error);
   }
@@ -258,8 +254,8 @@ export const requestPasswordReset = async (req, res, next) => {
 
     const user = await User.findOne({ email: email.toLowerCase() });
 
-    // Don't reveal if user exists or not (security best practice)
-    if (!user) {
+    // Don't reveal if user exists or not (security best practice); demo accounts never get reset tokens
+    if (!user || isDemoUser(user)) {
       return res.status(200).json(
         successResponse('If the email exists, a password reset link has been sent', null, 200)
       );
@@ -275,7 +271,12 @@ export const requestPasswordReset = async (req, res, next) => {
     await user.save({ validateBeforeSave: false });
 
     // Send reset token via email (dummy service - logs to console)
-    sendPasswordResetToken(user.email, resetToken, 'reset');
+    try {
+      await sendPasswordResetToken(user.email, resetToken, 'reset');
+    } catch (emailError) {
+      // Email not configured or SMTP down: keep the API up; the token is logged in development
+      console.error('Password reset email failed:', emailError.message);
+    }
 
     res.status(200).json(
       successResponse('If the email exists, a password reset link has been sent', null, 200)
@@ -363,3 +364,72 @@ export const getMe = async (req, res, next) => {
   }
 };
 
+
+const publicUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isActive: user.isActive,
+  createdAt: user.createdAt,
+});
+
+/**
+ * Update the logged-in user's name and email
+ */
+export const updateMe = async (req, res, next) => {
+  try {
+    const { name, email } = req.body;
+    if (!name?.trim() || !email?.trim()) {
+      return res.status(400).json(errorResponse('Name and email are required', null, 400));
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const taken = await User.findOne({ email: normalizedEmail, _id: { $ne: req.user.id } });
+    if (taken) {
+      return res.status(400).json(errorResponse('Another account already uses this email', null, 400));
+    }
+
+    const user = await User.findById(req.user.id);
+    if (isDemoUser(user)) {
+      return res.status(403).json(errorResponse('Demo accounts cannot be edited', null, 403));
+    }
+    user.name = name.trim();
+    user.email = normalizedEmail;
+    await user.save();
+
+    res.status(200).json(successResponse('Profile updated', { user: publicUser(user) }, 200));
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Change the logged-in user's password (needs the current one)
+ */
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json(errorResponse('Current and new password are required', null, 400));
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json(errorResponse('New password must be at least 6 characters', null, 400));
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+    if (isDemoUser(user)) {
+      return res.status(403).json(errorResponse('Demo accounts cannot change their password', null, 403));
+    }
+    if (!(await user.comparePassword(currentPassword))) {
+      return res.status(400).json(errorResponse('Current password is incorrect', null, 400));
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.status(200).json(successResponse('Password changed', null, 200));
+  } catch (error) {
+    next(error);
+  }
+};

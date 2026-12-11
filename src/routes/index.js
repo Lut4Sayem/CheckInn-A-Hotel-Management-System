@@ -6,6 +6,9 @@
 import express from 'express';
 import authRoutes from './authRoutes.js';
 import userRoutes from './userRoutes.js';
+import { getPublicSettings } from '../controllers/adminController.js';
+import { subscribe } from '../controllers/newsletterController.js';
+import { rateLimiter } from '../middleware/rateLimiter.js';
 import dashboardRoutes from './dashboardRoutes.js';
 import roomRoutes from './roomRoutes.js';
 import serviceRoutes from './serviceRoutes.js';
@@ -32,6 +35,12 @@ router.get('/health', (req, res) => {
 });
 
 // Authentication routes
+// Hotel-wide display settings (currency, tax, check-in/out times) for every visitor
+router.get('/settings/public', getPublicSettings);
+
+// Newsletter signup from the home page footer (public, so rate limited)
+router.post('/newsletter', rateLimiter({ windowMs: 15 * 60 * 1000, maxRequests: 10 }), subscribe);
+
 router.use('/auth', authRoutes);
 
 // User routes

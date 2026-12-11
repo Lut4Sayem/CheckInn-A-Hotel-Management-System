@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import Loader from '../components/Loader';
 import formatCurrency from '../utils/formatCurrency';
-import './CustomerPaymentsPage.css';
+import PageShell, { StatusChip } from '../components/PageShell';
 
 const CustomerPaymentsPage = () => {
   const { user } = useAuth();
@@ -33,7 +33,7 @@ const CustomerPaymentsPage = () => {
 
   const fetchBookings = async () => {
     try {
-      const response = await api.get('/bookings/my-bookings');
+      const response = await api.get('/bookings/my-bookings?limit=100');
       setBookings(response.data.data.bookings || []);
     } catch (err) {
       console.error('Failed to fetch bookings:', err);
@@ -63,19 +63,6 @@ const CustomerPaymentsPage = () => {
     });
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'paid':
-        return '#27ae60';
-      case 'pending':
-        return '#f39c12';
-      case 'failed':
-        return '#e74c3c';
-      default:
-        return '#7f8c8d';
-    }
-  };
-
   const formatPaymentMethod = (method) => {
     if (!method) return 'N/A';
     // Handle special cases
@@ -88,141 +75,111 @@ const CustomerPaymentsPage = () => {
   };
 
   if (user?.role !== 'customer') {
-    return <div className="customer-only">Customer access required</div>;
+    return <PageShell title="Payments"><div className="ci-error">Customer access required</div></PageShell>;
   }
 
   const selectedBookingData = bookings.find(
     (b) => (b._id || b.id) === selectedBooking
   );
 
+  const totalPaid = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + p.amount, 0);
+
   return (
-    <div className="customer-payments-page">
-      <div className="page-header">
-        <h1>Payment History</h1>
-      </div>
-
-      <div className="payments-layout">
-        <div className="bookings-panel">
-          <h2>Select Booking</h2>
-          <div className="bookings-list">
-            {bookings.length === 0 ? (
-              <div className="empty-state">No bookings found</div>
-            ) : (
-              bookings.map((booking) => (
-                <div
-                  key={booking._id || booking.id}
-                  className={`booking-card ${
-                    selectedBooking === (booking._id || booking.id) ? 'selected' : ''
-                  }`}
-                  onClick={() => setSelectedBooking(booking._id || booking.id)}
-                >
-                  <div className="booking-header">
-                    <strong>Booking #{String(booking._id || booking.id).slice(-8)}</strong>
-                    <span
-                      className="status-badge"
-                      style={{ backgroundColor: getStatusColor(booking.status) }}
-                    >
-                      {booking.status.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <div className="booking-details">
-                    <div>Room: {booking.room?.code || 'N/A'}</div>
-                    <div>Total: {formatCurrency(booking.totalAmount)}</div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div className="payments-panel">
-          {selectedBooking ? (
-            <>
-              <div className="panel-header">
-                <h2>
-                  Payments for Booking #{String(selectedBooking).slice(-8)}
-                </h2>
-              </div>
-
-              {selectedBookingData && (
-                <div className="booking-summary">
-                  <div className="summary-item">
-                    <span className="summary-label">Total Cost:</span>
-                    <span className="summary-value">
-                      {formatCurrency(selectedBookingData.totalAmount)}
-                    </span>
-                  </div>
-                  {selectedBookingData && (
-                    <div className="summary-item">
-                      <span className="summary-label">Total Paid:</span>
-                      <span className="summary-value">
-                        {formatCurrency(
-                          payments
-                            .filter((p) => p.status === 'paid')
-                            .reduce((sum, p) => sum + p.amount, 0)
-                        )}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {loading ? (
-                <Loader />
-              ) : error ? (
-                <div className="error-message">{error}</div>
-              ) : payments.length === 0 ? (
-                <div className="empty-state">
-                  No payments found for this booking
-                </div>
-              ) : (
-                <div className="payments-table-container">
-                  <table className="payments-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Amount</th>
-                        <th>Method</th>
-                        <th>Status</th>
-                        <th>Transaction ID</th>
-                        <th>Invoice #</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {payments.map((payment) => (
-                        <tr key={payment._id || payment.id}>
-                          <td>{formatDate(payment.createdAt)}</td>
-                          <td className="amount">{formatCurrency(payment.amount)}</td>
-                          <td>
-                            <span className={`method-badge method-${payment.paymentMethod}`}>
-                              {formatPaymentMethod(payment.paymentMethod)}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className="status-badge"
-                              style={{ backgroundColor: getStatusColor(payment.status) }}
-                            >
-                              {payment.status}
-                            </span>
-                          </td>
-                          <td>{payment.transactionId || 'N/A'}</td>
-                          <td>{payment.invoiceNumber || 'N/A'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
+    <PageShell title="Payments & Invoices" image="/images/signature-dining.jpg">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <section className="lg:col-span-4 space-y-4">
+          <h2 className="font-headline text-title-sm uppercase">Select Booking</h2>
+          {bookings.length === 0 ? (
+            <div className="ci-card p-6 text-center text-on-surface-muted">No bookings found</div>
           ) : (
-            <div className="empty-selection">
-              <p>Select a booking to view its payment history</p>
+            <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+              {bookings.map((booking) => {
+                const id = booking._id || booking.id;
+                const active = selectedBooking === id;
+                return (
+                  <button
+                    key={id}
+                    onClick={() => setSelectedBooking(id)}
+                    className={`w-full text-left ci-card p-4 transition-colors ${active ? 'border-primary ring-1 ring-primary' : 'hover:border-primary'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-headline text-title-sm">Booking #{String(id).slice(-8)}</span>
+                      <StatusChip status={booking.status} />
+                    </div>
+                    <div className="flex items-center justify-between mt-2 text-body-sm text-on-surface-muted">
+                      <span>Room {booking.room?.code || 'N/A'}</span>
+                      <span className="tabular-nums text-on-surface">{formatCurrency(booking.totalAmount)}</span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
-        </div>
+        </section>
+
+        <section className="lg:col-span-8 space-y-6">
+          {selectedBooking ? (
+            <>
+              {selectedBookingData && (
+                <div className="bg-charcoal text-on-charcoal rounded shadow-md p-6 grid grid-cols-1 sm:grid-cols-3 gap-6">
+                  <div>
+                    <p className="ci-label text-on-charcoal/70">Booking</p>
+                    <p className="font-headline text-headline-md mt-1">#{String(selectedBooking).slice(-8)}</p>
+                  </div>
+                  <div>
+                    <p className="ci-label text-on-charcoal/70">Total Cost</p>
+                    <p className="font-headline text-headline-md tabular-nums mt-1">{formatCurrency(selectedBookingData.totalAmount)}</p>
+                  </div>
+                  <div>
+                    <p className="ci-label text-on-charcoal/70">Total Paid</p>
+                    <p className="font-headline text-headline-md text-crimson tabular-nums mt-1">{formatCurrency(totalPaid)}</p>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <h2 className="font-headline text-title-sm uppercase mb-4">Payment History</h2>
+                {loading ? (
+                  <Loader />
+                ) : error ? (
+                  <div className="ci-error">{error}</div>
+                ) : payments.length === 0 ? (
+                  <div className="ci-card p-8 text-center text-on-surface-muted">No payments found for this booking</div>
+                ) : (
+                  <div className="ci-card overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr>
+                          {['Invoice #', 'Date', 'Method', 'Transaction ID', 'Amount', 'Status'].map((h) => <th key={h} className="ci-th">{h}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {payments.map((payment) => (
+                          <tr key={payment._id || payment.id} className="hover:bg-surface-subtle">
+                            <td className="ci-td font-medium">{payment.invoiceNumber || 'N/A'}</td>
+                            <td className="ci-td text-body-sm">{formatDate(payment.createdAt)}</td>
+                            <td className="ci-td">{formatPaymentMethod(payment.paymentMethod)}</td>
+                            <td className="ci-td text-body-sm text-on-surface-muted">{payment.transactionId || 'N/A'}</td>
+                            <td className="ci-td tabular-nums font-medium">{formatCurrency(payment.amount)}</td>
+                            <td className="ci-td"><StatusChip status={payment.status} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="relative rounded overflow-hidden min-h-[320px] flex items-center justify-center text-center">
+              <img src="/images/lobby-concierge.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-charcoal/70" />
+              <p className="relative font-script text-script-banner-mobile text-on-charcoal px-6">Select a booking to view its payments</p>
+            </div>
+          )}
+        </section>
       </div>
-    </div>
+    </PageShell>
   );
 };
 
