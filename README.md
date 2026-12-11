@@ -1,204 +1,145 @@
-# CheckInn Hotel Management System
+# CheckInn: Hotel Management System
 
-A full-stack MERN stack hotel management system with role-based access control for admins, staff, and customers. The backend follows strict MVC architecture, and the frontend is built with React and Vite.
+A full-stack MERN hotel management system with separate views for guests, front-desk staff and managers. Guests search and book rooms, staff run check-in, check-out and billing, and admins manage rooms, users, payments, reports and hotel settings.
 
-## Tech Stack
+**Live demo:** https://check-inn-a-hotel-management-system.vercel.app
 
-### Backend
-- **Node.js** - Runtime environment
-- **Express.js** - Web framework
-- **MongoDB** - Database
-- **Mongoose** - ODM
-- **JWT** - Authentication
-- **bcryptjs** - Password hashing
+You can try it without making an account. Open **Login** and pick **Guest**, **Staff** or **Admin** under "Explore the live demo".
 
-### Frontend
-- **React 18** - UI library
-- **React Router v6** - Routing
-- **Vite** - Build tool and dev server
-- **Axios** - HTTP client
+![Home page](docs/screenshots/home.jpg)
 
-## Project Structure
+> Started as a CSE470 team project ([shimla50/CheckInn-A-Hotel-Management-System](https://github.com/shimla50/CheckInn-A-Hotel-Management-System)). This fork adds a full UI redesign, bug fixes, the missing features listed below, one-click demo logins and free hosting on Vercel + MongoDB Atlas.
+
+## Screenshots
+
+| Guest dashboard | Room search |
+|---|---|
+| ![Guest dashboard](docs/screenshots/guest-dashboard.jpg) | ![Room search](docs/screenshots/rooms.jpg) |
+| **My bookings** | **Front desk (staff)** |
+| ![My bookings](docs/screenshots/guest-bookings.jpg) | ![Front desk](docs/screenshots/front-desk.jpg) |
+| **Billing & invoices (staff)** | **Admin dashboard** |
+| ![Billing](docs/screenshots/billing.jpg) | ![Admin dashboard](docs/screenshots/admin-dashboard.jpg) |
+| **Reports & analytics** | **Room management** |
+| ![Reports](docs/screenshots/admin-reports.jpg) | ![Room management](docs/screenshots/admin-rooms.jpg) |
+
+## Features
+
+**Guests**
+- Search rooms by date, type, price and amenities, with a live price estimate including tax
+- Book, change (goes back to pending for approval) or cancel a booking, with guest count
+- Stay card for the current booking, payment history, invoices and feedback with staff replies
+- Profile page with name, phone and password change
+
+**Staff (front desk)**
+- Today's arrivals, in-house guests and departures, with one-click check-in and check-out
+- Walk-in bookings for new or existing guests (an account is created for new guests)
+- Approve bookings, add services (spa, laundry, dining) to a stay, record payments, print invoices
+
+**Admins**
+- Dashboard, revenue and occupancy reports with charts
+- Manage rooms, services, users and staff (edit, deactivate, delete when there are no bookings)
+- All bookings, payments and feedback, with paging
+- Hotel settings (name, currency, tax rate, check-in/out times), used across the whole app
+- Promotions sent to customers and newsletter subscribers
+
+**Demo mode**
+- Guest, Staff and Admin buttons on the login page sign in to fixed demo accounts
+- The demo guest's bookings are rebuilt once a day (one past stay with feedback, one current stay, one arriving today, one pending), so the demo always has something to show
+- Demo accounts can't be edited, deleted or have their password changed. Set `DEMO_MODE=false` to turn the buttons off
+
+## Tech stack
+
+- **Frontend:** React 18, React Router 6, Vite, Tailwind CSS 3, Axios, Recharts
+- **Backend:** Node.js, Express, MongoDB with Mongoose, JWT access tokens plus HTTP-only refresh cookie, bcrypt, rate limiting
+- **Hosting:** Vercel (static client + Express as one serverless function), MongoDB Atlas free tier
+- **Optional:** Nodemailer (SMTP email), SSLCommerz payment gateway
+
+## Project structure
 
 ```
-checkinn_cse470_project/
-├── client/              # React frontend
-│   ├── src/
-│   │   ├── components/  # Reusable components
-│   │   ├── context/     # React Context
-│   │   ├── pages/       # Page components
-│   │   ├── services/    # API services
-│   │   └── utils/       # Helper utilities
-│   ├── index.html
-│   ├── vite.config.js
-│   └── package.json
-├── scripts/             # Utility scripts
-│   └── backup.js
-├── src/                 # Node.js backend
-│   ├── config/          # Configuration files (DB, etc.)
-│   ├── controllers/     # Request handlers
-│   ├── middleware/      # Custom middleware (auth, error handling)
-│   ├── models/          # Mongoose models
-│   ├── routes/          # Route definitions
-│   ├── services/        # Business logic services
-│   ├── utils/           # Helper functions
-│   ├── app.js           # Express app configuration
-│   └── server.js        # Server startup
-├── package.json
-└── README.md
+api/index.js        Express app as a Vercel serverless function
+client/             React + Vite frontend
+  src/components/   Shared layout (PageShell, AuthLayout, modals, pager)
+  src/pages/        One page per screen (guest, staff, admin)
+  public/images/    Hotel photos
+scripts/            Seed and backup scripts
+src/                Express API (MVC)
+  controllers/  models/  routes/  middleware/  services/  utils/
+vercel.json         Build and routing for Vercel
 ```
 
-## Setup
+## Run it locally
 
-### Backend Setup
+You need Node.js 18+ and a MongoDB database (local, or a free MongoDB Atlas cluster).
 
-1. Install backend dependencies:
-```bash
-npm install
-```
+1. Install packages:
+   ```bash
+   npm install
+   cd client && npm install && cd ..
+   ```
+2. Create `.env` in the project root:
+   ```env
+   PORT=5000
+   NODE_ENV=development
+   MONGO_URI=mongodb://localhost:27017/checkinn
+   JWT_SECRET=any-long-random-string
+   JWT_REFRESH_SECRET=another-long-random-string
+   FRONTEND_URL=http://localhost:3000
+   ```
+   For Atlas, use the connection string from **Connect > Drivers**, with the database name (for example `/checkinn`) before the `?`.
+3. Add sample rooms and services:
+   ```bash
+   npm run seed:rooms
+   npm run seed:services
+   ```
+4. Start the API and the client in two terminals:
+   ```bash
+   npm run dev              # API on http://localhost:5000
+   cd client && npm run dev # app on http://localhost:3000
+   ```
 
-2. Create a `.env` file in the root directory:
-```env
-MONGO_URI=mongodb://localhost:27017/checkinn
-PORT=5000
-NODE_ENV=development
-JWT_SECRET=your-super-secret-jwt-key-change-in-production
-JWT_REFRESH_SECRET=your-super-secret-refresh-key-change-in-production
-JWT_EXPIRE=15m
-JWT_REFRESH_EXPIRE=7d
-CORS_ORIGIN=http://localhost:3000
-FRONTEND_URL=http://localhost:3000
+New sign-ups are always customers. To get your own admin, register and then change that user's `role` to `admin` in the database, or just use the demo Admin button.
 
-# Email Configuration (for notifications)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your-email@gmail.com
-EMAIL_PASS=your-app-password
-EMAIL_FROM=your-email@gmail.com
-```
+### Optional settings
 
-**Demo buttons**: the sign-in page has Guest / Staff / Admin buttons that open demo accounts (created on first use, with sample bookings rebuilt once a day). Demo accounts cannot change their password or be edited, deactivated or deleted. Set `DEMO_MODE=false` to turn this off.
+| Variable | What it does |
+|---|---|
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, `EMAIL_FROM` | Sends booking, reset and promotion emails. Without them the app still works and reset tokens are printed in the API terminal in development. With Gmail, use an [App Password](https://myaccount.google.com/apppasswords) as `EMAIL_PASS`. |
+| `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD` | Online payments through SSLCommerz. Without them, staff record payments by hand. |
+| `DEMO_MODE=false` | Hides the demo login buttons. |
+| `CORS_ORIGIN` | Allowed client origin, if it differs from `FRONTEND_URL`. |
 
-**Email (optional)**: without the `EMAIL_*` values the app still runs, but no emails are sent (password-reset tokens are printed in the API terminal in development). With Gmail: turn on 2-Step Verification, create an App Password at https://myaccount.google.com/apppasswords, and use it as `EMAIL_PASS`.
+## Deploy on Vercel (free)
 
-**Note for Production**: 
-- Use HTTPS URLs for `CORS_ORIGIN` and `FRONTEND_URL` in production
-- Deploy behind a reverse proxy (Nginx, Apache) with SSL certificates
-- Or use cloud provider SSL (AWS, Heroku, DigitalOcean, etc.)
+The repo is set up to deploy as a single Vercel project, so the site and API share one domain.
 
-3. Start the backend development server:
-```bash
-npm run dev
-```
+1. Create a free MongoDB Atlas cluster. Under **Network Access** allow `0.0.0.0/0`, because Vercel has no fixed IP.
+2. On Vercel, import the repository as one project with the framework preset **Other**. `vercel.json` already sets the install, build and output folder.
+3. Add these environment variables: `MONGO_URI`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `NODE_ENV=production`.
+4. Deploy. If the deployment doesn't go live by itself, open it and click **Promote to Production**. Use the project's main domain to share the site, because the per-deployment URLs are protected by Vercel login.
 
-4. Start the backend production server:
-```bash
-npm start
-```
+In production the client calls `/api` on the same domain, so `VITE_API_URL` isn't needed.
 
-### Frontend Setup
+## API overview
 
-1. Navigate to the client directory:
-```bash
-cd client
-```
+| Area | Main routes |
+|---|---|
+| Auth | `POST /api/auth/register`, `login`, `demo-login`, `logout`, `refresh-token`, `request-password-reset`, `reset-password` |
+| Profile | `GET/PATCH /api/users/me`, `PATCH /api/users/me/password` |
+| Public | `GET /api/health`, `GET /api/settings/public`, `POST /api/newsletter` |
+| Rooms & services | `/api/rooms`, `/api/services`, `/api/service-usage`, `/api/customer/rooms` (search) |
+| Bookings | `/api/bookings` (create, change, cancel, approve, check-in, check-out, walk-in) |
+| Billing | `/api/billing` (invoices, payments, SSLCommerz callbacks) |
+| Feedback | `/api/feedback` |
+| Staff | `/api/staff/...` today's tasks |
+| Admin | `/api/admin/...` summary, users, settings, promotions; `/api/admin/reports/...` |
 
-2. Install frontend dependencies:
-```bash
-npm install
-```
+More detail is in [docs/api-overview.md](docs/api-overview.md) and [docs/architecture.md](docs/architecture.md).
 
-3. Create a `.env` file in the `client` directory:
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-
-**Note for Production**: Use HTTPS URL for `VITE_API_URL` in production (e.g., `https://api.yourdomain.com/api`)
-
-4. Start the frontend development server:
-```bash
-npm run dev
-```
-
-The app will be available at `http://localhost:3000`
-
-## API Endpoints
-
-### Public Routes
-- `GET /` - API welcome message
-- `GET /api/health` - Health check endpoint
-
-### Authentication Routes
-- `POST /api/auth/register` - Register a new user (admin, staff, or customer)
-- `POST /api/auth/login` - Login user
-- `POST /api/auth/logout` - Logout user
-- `POST /api/auth/refresh-token` - Refresh access token
-- `POST /api/auth/request-password-reset` - Request password reset
-- `POST /api/auth/reset-password` - Reset password using token
-
-### Protected Routes
-- `GET /api/users/me` - Get current authenticated user
-
-### Role-Based Dashboard Routes
-- `GET /api/admin/dashboard` - Admin dashboard (Admin only)
-- `GET /api/staff/dashboard` - Staff dashboard (Staff only)
-- `GET /api/customer/dashboard` - Customer dashboard (Customer only)
-
-## Database Seeding
-
-Seed the database with initial data:
-
-```bash
-# Seed rooms (includes breakfast as free amenity)
-npm run seed:rooms
-
-# Seed services (laundry, meals, hair styling, theater, etc.)
-npm run seed:services
-```
-
-## Backup
-
-Create database backups:
+## Database backup
 
 ```bash
 npm run backup
 ```
 
-This creates JSON backups of all collections in the `backups/` directory. Schedule this daily via cron job for production.
-
-## Architecture
-
-The backend follows strict MVC (Model-View-Controller) architecture:
-
-- **Models**: Mongoose schemas and models
-- **Controllers**: Business logic and request handling
-- **Routes**: API endpoint definitions
-- **Middleware**: Authentication, authorization, error handling
-- **Services**: Reusable business logic (when needed)
-
-For detailed architecture and API documentation, see:
-- [Architecture Documentation](docs/architecture.md)
-- [API Overview](docs/api-overview.md)
-
-## Security & Performance
-
-- **Password Hashing**: All passwords are hashed using bcryptjs
-- **JWT Authentication**: Stateless authentication with access and refresh tokens
-- **Role-Based Access Control**: All routes protected with role middleware
-- **Database Indexes**: Optimized indexes for performance (supports 100+ concurrent users)
-- **Pagination**: All list endpoints support pagination
-- **HTTPS Ready**: Configured for HTTPS deployment via environment variables
-
-## Deployment
-
-### Production Checklist
-
-1. **Environment Variables**: Update all URLs to HTTPS
-2. **HTTPS Setup**: Use reverse proxy (Nginx) or cloud provider SSL
-3. **Database**: Use MongoDB replica sets for high availability
-4. **Backups**: Schedule daily backups via cron: `0 2 * * * cd /path/to/project && npm run backup`
-5. **Monitoring**: Set up health check monitoring for `/api/health`
-6. **Scaling**: Deploy multiple stateless Node.js instances behind load balancer
-
-See [Architecture Documentation](docs/architecture.md) for detailed scaling and deployment strategies.
-
+This writes JSON copies of every collection to `backups/`.
